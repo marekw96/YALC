@@ -55,6 +55,12 @@ static inline const char* to_str(MqttStatus status)
     }
 }
 
+struct ReceivedCommand
+{
+    std::string topic;
+    std::string payload;
+};
+
 class MqttManager{
 public:
     MqttManager(Application& app);
@@ -64,6 +70,7 @@ public:
     MqttStatus getStatus() const;
     void start();
     void sendHomeAssistantDiscovery();
+    void periodic();
 
     void connection_callback(mqtt_connection_status_t status);
     void incoming_publish_callback(const char* topic, uint32_t total);
@@ -77,6 +84,8 @@ private:
     std::string will_topic;
     mqtt_client_t* mqtt;
     ip_addr_t broker_ip;
+    ReceivedCommand currentIncomingCommand;
+    std::vector<ReceivedCommand> receivedCommands;
 
     void storeConfig();
     MqttConfig readStoredConfig();

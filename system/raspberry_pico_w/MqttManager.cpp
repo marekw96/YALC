@@ -111,6 +111,16 @@ void MqttManager::sendHomeAssistantDiscovery()
     }
 }
 
+void MqttManager::periodic()
+{
+    for(const auto& cmd: receivedCommands)
+    {
+        printf("[MqttManager]periodic topic: %s payload %s\n", cmd.topic.c_str(), cmd.payload.c_str());
+    }
+
+    receivedCommands.clear();
+}
+
 void MqttManager::connection_callback(mqtt_connection_status_t newStatus)
 {
     auto oldStatus = status;
@@ -163,12 +173,20 @@ void MqttManager::connection_callback(mqtt_connection_status_t newStatus)
 
 void MqttManager::incoming_publish_callback(const char *topic, uint32_t total)
 {
-    printf("[MqttManager] incoming_publish_callback topic: %s, total: %u\n", topic, total);
+    // printf("[MqttManager] incoming_publish_callback topic: %s, total: %u\n", topic, total);
+    currentIncomingCommand.topic = topic;
 }
 
 void MqttManager::incoming_data_callback(const uint8_t *data, uint16_t length, uint8_t flags)
 {
-    printf("[MqttManager] incoming_data_callback length: %u, flags: %u\n", length, flags);
+    // printf("[MqttManager] incoming_data_callback length: %u, flags: %u\n", length, flags);
+    const char* data_str = reinterpret_cast<const char*>(data);
+    currentIncomingCommand.payload.append(data_str, length);
+
+    if(flags & MQTT_DATA_FLAG_LAST) {
+        receivedCommands.emplace_back(std::move(currentIncomingCommand));
+        currentIncomingCommand.topic = "";
+    }
 }
 
 void MqttManager::storeConfig()

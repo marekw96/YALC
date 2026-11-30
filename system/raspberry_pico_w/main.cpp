@@ -133,7 +133,7 @@ void core_with_non_rt_stuff() {
                 }
             }
         }
-        // mqttManager.sendHomeAssistantDiscovery();
+        mqttManager.periodic();
     }
 
     internet.deinit();
