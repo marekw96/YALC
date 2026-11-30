@@ -8,6 +8,7 @@ class EffectsManager;
 class Storage;
 class LedsConfiguration;
 class InputManager;
+class MqttManager;
 
 #include "../pythonAnimations/AnimationEngine.hpp"
 #include "ws2812/LedString_ws2812.hpp"
@@ -20,6 +21,7 @@ struct Application {
     LedsConfiguration* ledsConfiguration;
     AnimationEngine<LedStringCombined<LedString_ws2812,LedString_ws2812>>* animationEngine;
     InputManager* inputManager;
+    MqttManager* mqttManager;
 
     bool shouldBeRebooted = false;
 };

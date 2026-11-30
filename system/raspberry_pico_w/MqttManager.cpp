@@ -1,0 +1,222 @@
+#include "MqttManager.hpp"
+#include "MqttManager.hpp"
+
+#include "pico/cyw43_arch.h"
+#include <sstream>
+#include <cstring>
+
+void mqtt_callback(mqtt_client_t* client, void* arg, mqtt_connection_status_t status)
+{
+    MqttManager* manager = reinterpret_cast<MqttManager*>(arg);
+    return manager->connection_callback(status);
+}
+
+void mqtt_incoming_publish_callback(void* arg, const char* topic, uint32_t total_length)
+{
+    MqttManager* manager = reinterpret_cast<MqttManager*>(arg);
+    return manager->incoming_publish_callback(topic, total_length);
+}
+
+void mqtt_incoming_data_callback(void* arg, const uint8_t* data, uint16_t length, uint8_t flags)
+{
+    MqttManager* manager = reinterpret_cast<MqttManager*>(arg);
+    return manager->incoming_data_callback(data, length, flags);
+}
+
+MqttManager::MqttManager(Application &app)
+    :app(app)
+{
+    mqtt = nullptr;
+}
+
+const MqttConfig &MqttManager::getConfig() const
+{
+    return config;
+}
+
+void MqttManager::init()
+{
+    config = readStoredConfig();
+}
+
+void MqttManager::updateConfig(const MqttConfig& newConfig)
+{
+    config = newConfig;
+}
+
+MqttStatus MqttManager::getStatus() const
+{
+    return status;
+}
+
+void MqttManager::start()
+{
+    if(!(ipaddr_aton(config.server.c_str(), &broker_ip)))
+    {
+        status = MqttStatus::INVALID_IP;
+        printf("[MqttManager]start, cannot cast ip [%s] tp ip_addr\n", config.server.c_str());
+        return;
+    }
+
+    mqtt = mqtt_client_new();
+    if(mqtt == NULL)
+    {
+        printf("[MqttManager]start failed to allocate mqtt_client\n");
+        return;
+    }
+
+    struct mqtt_connect_client_info_t ci;
+    std::memset(&ci, 0, sizeof(ci));
+    ci.client_id = config.device_name.c_str();
+    ci.client_user = config.user.c_str();
+    ci.client_pass = config.password.c_str();
+    ci.keep_alive = 60;
+
+    will_topic = "yalc/";
+    will_topic += config.device_name;
+    will_topic += "/status";
+
+    ci.will_topic = will_topic.c_str();
+    ci.will_msg = "offline";
+    ci.will_qos = 1;
+    ci.will_retain = 1;
+
+    cyw43_arch_lwip_begin();
+    auto err = mqtt_client_connect(mqtt, &broker_ip, config.port, mqtt_callback, this, &ci);
+    cyw43_arch_lwip_end();
+
+    if(err == ERR_OK)
+    {
+        printf("[MqttManager]start triggered connecting\n");
+    }
+    else
+    {
+        printf("[MqttManager]start error mqtt_client_connect\n");
+    }
+}
+
+void MqttManager::sendHomeAssistantDiscovery()
+{
+    if(status == MqttStatus::CONNECTED)
+    {
+        auto discovery = prepareDiscoveryMessageLight();
+        auto topic = std::string("homeassistant/light/") + config.device_name + "/config";
+        auto err = mqtt_publish(mqtt, topic.c_str(), discovery.c_str(), discovery.size(), 1, 1, nullptr, this);
+        if(err != ERR_OK)
+        {
+            printf("[MqttManager]sendHomeAssistantDiscovery failed to mqtt_publish\n");
+        }
+
+        printf("[MqttManager]sendHomeAssistantDiscovery %s onto %s\n", discovery.c_str(), topic.c_str());
+    }
+}
+
+void MqttManager::connection_callback(mqtt_connection_status_t newStatus)
+{
+    auto oldStatus = status;
+    if (newStatus == MQTT_CONNECT_ACCEPTED){
+        status = MqttStatus::CONNECTED;
+
+        mqtt_set_inpub_callback(mqtt, mqtt_incoming_publish_callback, mqtt_incoming_data_callback, this);
+
+        auto topic = std::string("yalc/") + config.device_name + "/lamp/set";
+        mqtt_subscribe(mqtt, topic.c_str(), 1, nullptr, nullptr);
+    }
+    else {
+        switch(newStatus){
+            case MQTT_CONNECT_DISCONNECTED:
+                status = MqttStatus::DISCONNECTED;
+                break;
+            case MQTT_CONNECT_REFUSED_IDENTIFIER:
+                status = MqttStatus::REFUSED_IDENTIFIER;
+                break;
+            case MQTT_CONNECT_REFUSED_NOT_AUTHORIZED_:
+                status = MqttStatus::REFUSED_NOT_AUTHORIZED;
+                break;
+            case MQTT_CONNECT_REFUSED_PROTOCOL_VERSION:
+                status = MqttStatus::REFUSED_PROTOCOL_VERSION;
+                break;
+            case MQTT_CONNECT_REFUSED_SERVER:
+                status = MqttStatus::REFUSED_SERVER;
+                break;
+            case MQTT_CONNECT_REFUSED_USERNAME_PASS:
+                status = MqttStatus::REFUSED_USERNAME_PASS;
+                break;
+            case MQTT_CONNECT_TIMEOUT:
+                status = MqttStatus::TIMEOUT;
+                break;
+        }
+    }
+
+    if(status != oldStatus)
+    {
+        printf("[MqttManager]connection_callback %s -> %s\n", to_str(oldStatus), to_str(status));
+    }
+}
+
+void MqttManager::incoming_publish_callback(const char *topic, uint32_t total)
+{
+    printf("[MqttManager] incoming_publish_callback topic: %s, total: %u\n", topic, total);
+}
+
+void MqttManager::incoming_data_callback(const uint8_t *data, uint16_t length, uint8_t flags)
+{
+    printf("[MqttManager] incoming_data_callback length: %u, flags: %u", length, flags);
+}
+
+void MqttManager::storeConfig()
+{
+    std::stringstream str;
+    str << (config.enabled ? "on" : "off") << '\n';
+    str << config.server << '\n';
+    str << config.port << '\n';
+    str << config.user << '\n';
+    str << config.password << '\n';
+    str << config.device_name << '\n';
+
+    // app.storage->store("cfg/mqtt_cfg", str.str());
+}
+
+MqttConfig MqttManager::readStoredConfig()
+{
+    auto cfg_str = app.storage->read_string("cfg/mqtt_cfg");
+    MqttConfig cfg;
+
+    if(!cfg_str.empty())
+    {
+
+    }
+    else
+    {
+        cfg.device_name = "yalc_001";
+        cfg.server = "192.168.50.150";
+        cfg.port = 1883;
+        cfg.user = "mqtt";
+        cfg.password = "mqtt1";
+    }
+
+    return cfg;
+}
+
+std::string MqttManager::prepareDiscoveryMessageLight() const
+{
+    std::stringstream str;
+    str << "{";
+    str << "\"name\": \"Light\",";
+    str << "\"unique_id\": \"" << config.device_name << "_light\",";
+    str << "\"schema\": \"json\",";
+    str << "\"command_topic\": \"yalc/" << config.device_name << "/lamp/set\",";
+    str << "\"state_topic\": \"yalc/" << config.device_name << "/lamp/state\",";
+    str << "\"availability_topic\": \"yalc/" << config.device_name << "/status\",";
+    str << "\"brightness\": \"true\",";
+    str << "\"brightness_scale\": \"100\",";
+    str << "\"device\":{";
+        str << "\"identifiers\": [\"" << config.device_name << "\"],";
+        str << "\"name\": \"YALC\",";
+        str << "\"manufacturer\": \"marekw96\",";
+        str << "\"model\": \"RPi pico w\",";
+        str << "\"sw_version\": \"0.0.1\"";
+        str << "}";
+    str << "}";
+    return str.str();
+}

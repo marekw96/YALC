@@ -1,0 +1,85 @@
+#pragma once
+
+#include "Application.hpp"
+#include <string>
+#include <string_view>
+#include "lwip/apps/mqtt.h"
+
+struct MqttConfig{
+    bool enabled = false;
+    std::string server;
+    uint16_t port = 0;
+    std::string user;
+    std::string password;
+    std::string device_name;
+};
+
+enum MqttStatus {
+    NOT_STARTED,
+    CONNECTED,
+    REFUSED_PROTOCOL_VERSION,
+    REFUSED_IDENTIFIER,
+    REFUSED_SERVER,
+    REFUSED_USERNAME_PASS,
+    REFUSED_NOT_AUTHORIZED,
+    DISCONNECTED,
+    TIMEOUT,
+    INVALID_IP
+};
+
+static inline const char* to_str(MqttStatus status)
+{
+    switch(status){
+        case MqttStatus::NOT_STARTED:
+            return "NOT_STARTED";
+        case MqttStatus::CONNECTED:
+            return "CONNECTED";
+        case MqttStatus::REFUSED_PROTOCOL_VERSION:
+            return "REFUSED_PROTOCOL_VERSION";
+        case MqttStatus::REFUSED_IDENTIFIER:
+            return "REFUSED_IDENTIFIER";
+        case MqttStatus::REFUSED_SERVER:
+            return "REFUSED_SERVER";
+        case MqttStatus::REFUSED_USERNAME_PASS:
+            return "REFUSED_USERNAME_PASS";
+        case MqttStatus::REFUSED_NOT_AUTHORIZED:
+            return "REFUSED_NOT_AUTHORIZED";
+        case MqttStatus::DISCONNECTED:
+            return "DISCONNECTED";
+        case MqttStatus::TIMEOUT:
+            return "TIMEOUT";
+        case MqttStatus::INVALID_IP:
+            return "INVALID_IP";
+        default:
+            return "?";
+    }
+}
+
+class MqttManager{
+public:
+    MqttManager(Application& app);
+    const MqttConfig& getConfig() const;
+    void init();
+    void updateConfig(const MqttConfig& newConfig);
+    MqttStatus getStatus() const;
+    void start();
+    void sendHomeAssistantDiscovery();
+
+    void connection_callback(mqtt_connection_status_t status);
+    void incoming_publish_callback(const char* topic, uint32_t total);
+    void incoming_data_callback(const uint8_t* data, uint16_t length, uint8_t flags);
+
+private:
+    Application app;
+    MqttConfig config;
+    MqttStatus status = MqttStatus::NOT_STARTED;
+
+    std::string will_topic;
+    mqtt_client_t* mqtt;
+    ip_addr_t broker_ip;
+
+    void storeConfig();
+    MqttConfig readStoredConfig();
+    std::string prepareDiscoveryMessageLight() const;
+};
+

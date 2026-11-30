@@ -18,6 +18,8 @@
 #include "inputs/DigitalInput.hpp"
 #include "inputs/NCInput.hpp"
 
+#include "MqttManager.hpp"
+
 #include "webpages/ConnectionSettings.hpp"
 #include "webpages/EffectsPage.hpp"
 #include "webpages/IndexPage.hpp"
@@ -62,6 +64,7 @@ void core_with_non_rt_stuff() {
     IndexPage indexPage(application);
     LedsConfigurationPage ledsConfigurationPage(application);
     RebootPage rebootPage(application);
+    MqttManager mqttManager(application);
 
     webServer.registerHandler(connectionSettingsPage.getHandler());
     webServer.registerHandler(effectsPage.getHandler());
@@ -81,6 +84,8 @@ void core_with_non_rt_stuff() {
     LedStringCombined ledStrings(ledString1, ledString2);
     AnimationEngine vm(ledStrings);
     application.animationEngine = &vm;
+
+    mqttManager.init();
 
     ledStrings.init();
 
@@ -112,6 +117,23 @@ void core_with_non_rt_stuff() {
             auto value = application.inputManager->getValue(inputConnection.deviceInputName);
             vm.handleInput(inputConnection.description.name, value);
         }
+
+        if(internet.getStatus() == ConnectionStatus::CONNECTED){
+            static bool done = false;
+            if(!done){
+                mqttManager.start();
+                done = true;
+            }
+
+            if(mqttManager.getStatus() == MqttStatus::CONNECTED){
+                static bool send_ha = false;
+                if(!send_ha){
+                    mqttManager.sendHomeAssistantDiscovery();
+                    send_ha = true;
+                }
+            }
+        }
+        // mqttManager.sendHomeAssistantDiscovery();
     }
 
     internet.deinit();
