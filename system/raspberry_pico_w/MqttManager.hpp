@@ -76,8 +76,11 @@ public:
     void incoming_publish_callback(const char* topic, uint32_t total);
     void incoming_data_callback(const uint8_t* data, uint16_t length, uint8_t flags);
 
+    void publishDisabled();
+    void publishEnabled();
+
 private:
-    Application app;
+    Application& app;
     MqttConfig config;
     MqttStatus status = MqttStatus::NOT_STARTED;
 
@@ -90,5 +93,6 @@ private:
     void storeConfig();
     MqttConfig readStoredConfig();
     std::string prepareDiscoveryMessageLight() const;
+    void handleOnOff(std::string_view payload);
 };
 

@@ -5,6 +5,17 @@
 #include <sstream>
 #include <cstring>
 
+namespace {
+bool ends_with(std::string_view text, std::string_view needle){
+    return text.size() >= needle.size() &&
+           text.substr(text.size() - needle.size()) == needle;
+}
+
+bool contains(std::string_view text, std::string_view needle){
+    return text.find(needle) != std::string_view::npos;
+}
+}
+
 void mqtt_callback(mqtt_client_t* client, void* arg, mqtt_connection_status_t status)
 {
     MqttManager* manager = reinterpret_cast<MqttManager*>(arg);
@@ -116,6 +127,9 @@ void MqttManager::periodic()
     for(const auto& cmd: receivedCommands)
     {
         printf("[MqttManager]periodic topic: %s payload %s\n", cmd.topic.c_str(), cmd.payload.c_str());
+        if(ends_with(cmd.topic, "lamp/set")){
+            handleOnOff(cmd.payload);
+        }
     }
 
     receivedCommands.clear();
@@ -189,6 +203,29 @@ void MqttManager::incoming_data_callback(const uint8_t *data, uint16_t length, u
     }
 }
 
+void MqttManager::publishDisabled()
+{
+    if(getStatus() == MqttStatus::CONNECTED)
+    {
+        auto topic_online = std::string("yalc/") + config.device_name + "/lamp/state";
+        std::string payload = "{\"state\":\"OFF\"}";
+        auto err = mqtt_publish(mqtt, topic_online.c_str(), payload.c_str(), payload.size(), 1, 1, nullptr, nullptr);
+
+        printf("[MqttManager]publishDisabled\n");
+    }
+}
+void MqttManager::publishEnabled()
+{
+    if(getStatus() == MqttStatus::CONNECTED)
+    {
+        auto topic_online = std::string("yalc/") + config.device_name + "/lamp/state";
+        std::string payload = "{\"state\":\"ON\", \"brightness\":100}";
+        auto err = mqtt_publish(mqtt, topic_online.c_str(), payload.c_str(), payload.size(), 1, 1, nullptr, nullptr);
+
+        printf("[MqttManager]publishEnabled\n");
+    }
+}
+
 void MqttManager::storeConfig()
 {
     std::stringstream str;
@@ -244,4 +281,16 @@ std::string MqttManager::prepareDiscoveryMessageLight() const
         str << "}";
     str << "}";
     return str.str();
+}
+
+void MqttManager::handleOnOff(std::string_view payload)
+{
+    if(contains(payload, "\"OFF\""))
+    {
+        app.disableAnimation(app);
+    }
+    else if(contains(payload, "\"ON\""))
+    {
+        app.enableAnimation(app);
+    }
 }

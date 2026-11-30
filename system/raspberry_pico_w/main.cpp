@@ -31,6 +31,26 @@
 
 Application application;
 
+void disableAnimationHandler(Application& app)
+{
+    printf("disableAnimationHandler\n");
+
+    for(auto i = 0u; i < app.display->ledsCount(); ++i)
+        app.display->setPixel(i, 0, 0, 0);
+    app.display->update();
+
+    app.isAnimationEnabled = false;
+    app.mqttManager->publishDisabled();
+}
+
+void enableAnimationHandler(Application& app)
+{
+    printf("enableAnimationHandler\n");
+
+    app.isAnimationEnabled = true;
+    app.mqttManager->publishEnabled();
+}
+
 void core_with_non_rt_stuff() {
     Time time;
     InternetManager internet(application);
@@ -40,6 +60,8 @@ void core_with_non_rt_stuff() {
     UDPSocket udpSocket;
     Discover::DeviceDescription description{.name = {'L', 'E','D', 'Y'}, .type = Discover::Type::LEDS};
     Discover::SocketFunctions socketBroadcastFunctions;
+    MqttManager mqttManager(application);
+
     socketBroadcastFunctions.obj = &udpSocket;
     socketBroadcastFunctions.sendBroadcast = reinterpret_cast<Discover::SendUDPPacketFunctionType>(&UDPSocket::sendBroadcast);
     //Discover::Sender discoverMessanger(description, {}, socketBroadcastFunctions);
@@ -47,6 +69,7 @@ void core_with_non_rt_stuff() {
     application.internetManager = &internet;
     application.ledsConfiguration = &ledsConfiguration;
     application.inputManager = &inputManager;
+    application.mqttManager = &mqttManager;
 
     internet.init();
     ledsConfiguration.init();
@@ -64,7 +87,6 @@ void core_with_non_rt_stuff() {
     IndexPage indexPage(application);
     LedsConfigurationPage ledsConfigurationPage(application);
     RebootPage rebootPage(application);
-    MqttManager mqttManager(application);
 
     webServer.registerHandler(connectionSettingsPage.getHandler());
     webServer.registerHandler(effectsPage.getHandler());
@@ -82,8 +104,13 @@ void core_with_non_rt_stuff() {
     LedString_ws2812 ledString1(0, ledsConfiguration.getPixelsFor(0), to_colorOrder(ledsConfiguration.getColorConfig(0)));
     LedString_ws2812 ledString2(1, ledsConfiguration.getPixelsFor(1), to_colorOrder(ledsConfiguration.getColorConfig(1)));
     LedStringCombined ledStrings(ledString1, ledString2);
+    application.display = &ledStrings;
+
     AnimationEngine vm(ledStrings);
     application.animationEngine = &vm;
+
+    application.disableAnimation = disableAnimationHandler;
+    application.enableAnimation = enableAnimationHandler;
 
     mqttManager.init();
 
@@ -100,10 +127,13 @@ void core_with_non_rt_stuff() {
         current = time.current();
         internet.periodic();
 
-        ledStrings.update();
-        vm.periodic(diff);
-        application.effectsManager->periodic(diff);
-        //discoverMessanger.periodic(diff.asMiliseconds());
+        if(application.isAnimationEnabled)
+        {
+            ledStrings.update();
+            vm.periodic(diff);
+            application.effectsManager->periodic(diff);
+        }
+
         if(application.effectsManager->hasEffectChanged()) {
             printf("MAIN changing effect\n");
             code = application.effectsManager->getEffectCode(application.effectsManager->getSelectedEffectId());
