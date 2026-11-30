@@ -121,6 +121,13 @@ void MqttManager::connection_callback(mqtt_connection_status_t newStatus)
 
         auto topic = std::string("yalc/") + config.device_name + "/lamp/set";
         mqtt_subscribe(mqtt, topic.c_str(), 1, nullptr, nullptr);
+
+        auto topic_online = std::string("yalc/") + config.device_name + "/status";
+        auto err = mqtt_publish(mqtt, topic_online.c_str(), "online", strlen("online"), 1, 1, nullptr, nullptr);
+        if(err != ERR_OK)
+        {
+            printf("[MqttManager]connection_callback publish online failed\n");
+        }
     }
     else {
         switch(newStatus){
@@ -161,7 +168,7 @@ void MqttManager::incoming_publish_callback(const char *topic, uint32_t total)
 
 void MqttManager::incoming_data_callback(const uint8_t *data, uint16_t length, uint8_t flags)
 {
-    printf("[MqttManager] incoming_data_callback length: %u, flags: %u", length, flags);
+    printf("[MqttManager] incoming_data_callback length: %u, flags: %u\n", length, flags);
 }
 
 void MqttManager::storeConfig()
@@ -208,8 +215,8 @@ std::string MqttManager::prepareDiscoveryMessageLight() const
     str << "\"command_topic\": \"yalc/" << config.device_name << "/lamp/set\",";
     str << "\"state_topic\": \"yalc/" << config.device_name << "/lamp/state\",";
     str << "\"availability_topic\": \"yalc/" << config.device_name << "/status\",";
-    str << "\"brightness\": \"true\",";
-    str << "\"brightness_scale\": \"100\",";
+    str << "\"brightness\": true,";
+    str << "\"brightness_scale\": 100,";
     str << "\"device\":{";
         str << "\"identifiers\": [\"" << config.device_name << "\"],";
         str << "\"name\": \"YALC\",";
