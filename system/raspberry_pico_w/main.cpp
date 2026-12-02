@@ -151,13 +151,6 @@ void core_with_non_rt_stuff() {
             vm.handleInput(inputConnection.description.name, value);
         }
 
-        if(internet.getStatus() == ConnectionStatus::CONNECTED){
-            static bool done = false;
-            if(!done){
-                mqttManager.start();
-                done = true;
-            }
-        }
         mqttManager.periodic();
     }
 

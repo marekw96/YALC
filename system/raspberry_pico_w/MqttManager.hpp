@@ -24,7 +24,9 @@ enum MqttStatus {
     REFUSED_NOT_AUTHORIZED,
     DISCONNECTED,
     TIMEOUT,
-    INVALID_IP
+    INVALID_IP,
+    TRIGGERED_START,
+    STARTED
 };
 
 enum HaSendDiscoveryStatus {
@@ -56,6 +58,10 @@ static inline const char* to_str(MqttStatus status)
             return "TIMEOUT";
         case MqttStatus::INVALID_IP:
             return "INVALID_IP";
+        case MqttStatus::TRIGGERED_START:
+            return "TRIGGERED_START";
+        case MqttStatus::STARTED:
+            return "STARTED";
         default:
             return "?";
     }

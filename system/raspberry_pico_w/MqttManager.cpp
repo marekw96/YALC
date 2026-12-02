@@ -6,6 +6,7 @@
 #include <sstream>
 #include <cstring>
 #include <charconv>
+#include "InternetManager.hpp"
 
 namespace {
 bool ends_with(std::string_view text, std::string_view needle){
@@ -62,10 +63,19 @@ const MqttConfig &MqttManager::getConfig() const
 void MqttManager::init()
 {
     config = readStoredConfig();
+
+    if(config.enabled)
+        status = MqttStatus::TRIGGERED_START;
 }
 
 void MqttManager::updateConfig(const MqttConfig& newConfig)
 {
+    if(newConfig.enabled != config.enabled)
+    {
+        if(newConfig.enabled){
+            status = MqttStatus::TRIGGERED_START;
+        }
+    }
     config = newConfig;
 
     storeConfig();
@@ -148,15 +158,26 @@ HaSendDiscoveryStatus MqttManager::sendHomeAssistantDiscovery()
 
 void MqttManager::periodic()
 {
-    for(const auto& cmd: receivedCommands)
+    if(getStatus() == MqttStatus::TRIGGERED_START)
     {
-        printf("[MqttManager]periodic topic: %s payload %s\n", cmd.topic.c_str(), cmd.payload.c_str());
-        if(ends_with(cmd.topic, "lamp/set")){
-            handleOnOff(cmd.payload);
+        if(app.internetManager->getStatus() == ConnectionStatus::CONNECTED)
+        {
+            start();
+            status = MqttStatus::STARTED;
         }
     }
+    if(getStatus() == MqttStatus::CONNECTED)
+    {
+        for(const auto& cmd: receivedCommands)
+        {
+            printf("[MqttManager]periodic topic: %s payload %s\n", cmd.topic.c_str(), cmd.payload.c_str());
+            if(ends_with(cmd.topic, "lamp/set")){
+                handleOnOff(cmd.payload);
+            }
+        }
 
-    receivedCommands.clear();
+        receivedCommands.clear();
+    }
 }
 
 void MqttManager::connection_callback(mqtt_connection_status_t newStatus)
