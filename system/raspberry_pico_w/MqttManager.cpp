@@ -258,6 +258,7 @@ MqttConfig MqttManager::readStoredConfig()
     }
     else
     {
+        cfg.enabled = false;
         cfg.device_name = "yalc_001";
         cfg.server = "192.168.50.150";
         cfg.port = 1883;

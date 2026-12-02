@@ -9,7 +9,7 @@ static inline std::string label_switch(std::string_view label, std::string_view 
 {
     std::stringstream ss;
     ss << label;
-    ss << ": <input type=\"checkbox\" id=\"";
+    ss << ": <input type=\"checkbox\" name=\"";
     ss << name;
     ss << "\"";
     if(enabled)
@@ -22,7 +22,7 @@ static inline std::string label_text_input(std::string_view label, std::string_v
 {
     std::stringstream ss;
     ss << label;
-    ss << ": <input type=\"text\" id=\"";
+    ss << ": <input type=\"text\" name=\"";
     ss << name;
     ss << "\" value=\"";
     ss << value;

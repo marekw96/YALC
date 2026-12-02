@@ -14,5 +14,5 @@ private:
     void printStatus(Response& response);
     void printForm(Response& response);
     void handleSendHaDiscovery(const Request &request, Response &response);
-
+    void handleSettingsUpdate(const Request &request, Response &response);
 };
