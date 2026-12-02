@@ -4,6 +4,7 @@
 #include "pico/cyw43_arch.h"
 #include <sstream>
 #include <cstring>
+#include <charconv>
 
 namespace {
 bool ends_with(std::string_view text, std::string_view needle){
@@ -53,6 +54,8 @@ void MqttManager::init()
 void MqttManager::updateConfig(const MqttConfig& newConfig)
 {
     config = newConfig;
+
+    storeConfig();
 }
 
 MqttStatus MqttManager::getStatus() const
@@ -244,17 +247,49 @@ void MqttManager::storeConfig()
     str << config.password << '\n';
     str << config.device_name << '\n';
 
-    // app.storage->store("cfg/mqtt_cfg", str.str());
+    app.storage->store("cfg/mqtt_cfg", str.str());
 }
 
 MqttConfig MqttManager::readStoredConfig()
 {
-    auto cfg_str = app.storage->read_string("cfg/mqtt_cfg");
+    auto cfgStr = app.storage->read_string("cfg/mqtt_cfg");
     MqttConfig cfg;
 
-    if(!cfg_str.empty())
+    if(!cfgStr.empty())
     {
+        std::istringstream iss(cfgStr);
+        std::string enabledStr;
+        std::string portStr;
 
+        if (!std::getline(iss, enabledStr) ||
+            !std::getline(iss, cfg.server) ||
+            !std::getline(iss, portStr) ||
+            !std::getline(iss, cfg.user) ||
+            !std::getline(iss, cfg.password) ||
+            !std::getline(iss, cfg.device_name)) {
+                printf("[MqttManager]readStoredConfig failed to read\n");
+                return {};
+        }
+
+        if (enabledStr == "on")
+        {
+            cfg.enabled = true;
+        }
+        else if (enabledStr == "off")
+        {
+            cfg.enabled = false;
+        }
+        else
+        {
+            printf("[MqttManager]readStoredConfig failed to enable %s\n", enabledStr);
+            return {};
+        }
+
+        auto [ptr, ec] = std::from_chars(portStr.data(), portStr.data() + portStr.size(), cfg.port);
+        if (ec != std::errc{} || ptr != portStr.data() + portStr.size()) {
+            printf("[MqttManager]readStoredConfig failed to parse port %s\n", portStr);
+            return {};
+        }
     }
     else
     {
