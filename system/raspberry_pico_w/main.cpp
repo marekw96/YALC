@@ -25,6 +25,7 @@
 #include "webpages/IndexPage.hpp"
 #include "webpages/LedsConfigurationPage.hpp"
 #include "webpages/RebootPage.hpp"
+#include "webpages/MqttHaSettings.hpp"
 
 #include "UDPSocket.hpp"
 #include "Discover.hpp"
@@ -87,12 +88,14 @@ void core_with_non_rt_stuff() {
     IndexPage indexPage(application);
     LedsConfigurationPage ledsConfigurationPage(application);
     RebootPage rebootPage(application);
+    MqttHaSettingsPage mqttHaSettingsPage(application);
 
     webServer.registerHandler(connectionSettingsPage.getHandler());
     webServer.registerHandler(effectsPage.getHandler());
     webServer.registerHandler(ledsConfigurationPage.getHandler());
     webServer.registerHandler(rebootPage.getHandler());
     webServer.registerHandler(indexPage.getHandler());
+    webServer.registerHandler(mqttHaSettingsPage.getHandler());
 
     DigitalInput digitalInput_7("DigitalPin 7", 7);
     NCInput NCInputDigital("N/C", InputType::DIGITAL);
