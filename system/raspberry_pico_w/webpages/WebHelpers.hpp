@@ -36,4 +36,11 @@ static inline std::string button(std::string_view name)
     ss << "<button>" << name << "</button>";
     return ss.str();
 }
+
+static inline std::string url(std::string_view name, std::string_view url)
+{
+    std::stringstream ss;
+    ss << "<a href=\"" << url << "\">" << name << "</a>";
+    return ss.str();
+}
 }

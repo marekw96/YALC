@@ -106,7 +106,7 @@ void MqttManager::start()
     }
 }
 
-void MqttManager::sendHomeAssistantDiscovery()
+HaSendDiscoveryStatus MqttManager::sendHomeAssistantDiscovery()
 {
     if(status == MqttStatus::CONNECTED)
     {
@@ -116,9 +116,17 @@ void MqttManager::sendHomeAssistantDiscovery()
         if(err != ERR_OK)
         {
             printf("[MqttManager]sendHomeAssistantDiscovery failed to mqtt_publish\n");
+            return HaSendDiscoveryStatus::FAILED_WHILE_SENDING;
         }
-
-        printf("[MqttManager]sendHomeAssistantDiscovery %s onto %s\n", discovery.c_str(), topic.c_str());
+        else
+        {
+            printf("[MqttManager]sendHomeAssistantDiscovery %s onto %s\n", discovery.c_str(), topic.c_str());
+            return HaSendDiscoveryStatus::OK;
+        }
+    }
+    else
+    {
+        return HaSendDiscoveryStatus::NOT_CONNECTED_TO_MQTT;
     }
 }
 

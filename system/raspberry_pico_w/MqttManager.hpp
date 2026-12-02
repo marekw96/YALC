@@ -27,6 +27,12 @@ enum MqttStatus {
     INVALID_IP
 };
 
+enum HaSendDiscoveryStatus {
+    OK,
+    NOT_CONNECTED_TO_MQTT,
+    FAILED_WHILE_SENDING
+};
+
 static inline const char* to_str(MqttStatus status)
 {
     switch(status){
@@ -69,7 +75,7 @@ public:
     void updateConfig(const MqttConfig& newConfig);
     MqttStatus getStatus() const;
     void start();
-    void sendHomeAssistantDiscovery();
+    HaSendDiscoveryStatus sendHomeAssistantDiscovery();
     void periodic();
 
     void connection_callback(mqtt_connection_status_t status);

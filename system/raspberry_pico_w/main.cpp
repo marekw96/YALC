@@ -157,14 +157,6 @@ void core_with_non_rt_stuff() {
                 mqttManager.start();
                 done = true;
             }
-
-            if(mqttManager.getStatus() == MqttStatus::CONNECTED){
-                static bool send_ha = false;
-                if(!send_ha){
-                    mqttManager.sendHomeAssistantDiscovery();
-                    send_ha = true;
-                }
-            }
         }
         mqttManager.periodic();
     }

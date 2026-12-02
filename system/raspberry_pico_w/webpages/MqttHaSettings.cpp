@@ -17,9 +17,19 @@ Response MqttHaSettingsPage::handle(const Request &request)
 
     response.headers.push_back(Headers::ContentType::text_html);
     response.write(header_html);
+
+    if(request.uri.find("/mqttHaSettings/sendHaDiscovery") == 0){
+        handleSendHaDiscovery(request, response);
+    }
+
     printStatus(response);
     response.write("<br />");
+
     printForm(response);
+    response.write("<br />");
+
+    response.write(web::url("Send HA discovery", "/mqttHaSettings/sendHaDiscovery"));
+
     response.write(footer_html);
     return response;
 }
@@ -43,7 +53,7 @@ void MqttHaSettingsPage::printForm(Response& response)
 {
     const auto& mqttConfig = app.mqttManager->getConfig();
 
-    response.write("<form method=\"POST\">");
+    response.write("<form method=\"POST\" action=\"/mqttHaSettings/updateSettings\">");
     response.write(web::label_switch("Enabled", "enabled", mqttConfig.enabled)).write("<br />");
     response.write(web::label_text_input("Server IP", "server_ip", mqttConfig.server)).write("<br />");
     response.write(web::label_text_input("Server port", "server_port", std::to_string(mqttConfig.port))).write("<br />");
@@ -52,4 +62,22 @@ void MqttHaSettingsPage::printForm(Response& response)
     response.write(web::label_text_input("Unique device name", "device_name", mqttConfig.device_name)).write("<br />");
     response.write(web::button("Update"));
     response.write("</form>");
+}
+
+void MqttHaSettingsPage::handleSendHaDiscovery(const Request &request, Response &response)
+{
+    auto status = app.mqttManager->sendHomeAssistantDiscovery();
+
+    switch(status)
+    {
+        case HaSendDiscoveryStatus::OK:
+            response.write("Send HomeAssistant discovery message</strong><br /><br />");
+            break;
+        case HaSendDiscoveryStatus::FAILED_WHILE_SENDING:
+            response.write("<strong>Failed while sending message</strong><br /><br />");
+            break;
+        case HaSendDiscoveryStatus::NOT_CONNECTED_TO_MQTT:
+            response.write("<strong>Unable to send discovery message because mqtt server is not connected<br /><br /></strong>");
+            break;
+    }
 }
