@@ -37,7 +37,7 @@ void disableAnimationHandler(Application& app)
 
     for(auto i = 0u; i < app.display->ledsCount(); ++i)
         app.display->setPixel(i, 0, 0, 0);
-    app.display->update();
+    app.display->forceUpdate();
 
     app.isAnimationEnabled = false;
     app.mqttManager->publishDisabled();
@@ -184,7 +184,7 @@ int main() {
     delayStartup();
 
     Storage storage;
-    application.storage;
+    application.storage = &storage;
 
     EffectsManager effectsManager(application);
     application.effectsManager = &effectsManager;

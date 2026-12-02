@@ -14,6 +14,11 @@ public:
         b.update();
     }
 
+    void forceUpdate() {
+        a.forceUpdate();
+        b.forceUpdate();
+    }
+
     uint64_t ledsCount() const {
         return a.ledsCount() + b.ledsCount();
     }

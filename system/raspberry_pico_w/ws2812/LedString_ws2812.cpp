@@ -23,6 +23,12 @@ void LedString_ws2812::update()
     }
 }
 
+void LedString_ws2812::forceUpdate()
+{
+    leds.show();
+    lastUpdate = Time{}.current();
+}
+
 uint64_t LedString_ws2812::ledsCount() const
 {
     return leds.size();
