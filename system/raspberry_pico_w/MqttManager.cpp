@@ -2,6 +2,7 @@
 #include "MqttManager.hpp"
 
 #include "pico/cyw43_arch.h"
+#include "pico/unique_id.h"
 #include <sstream>
 #include <cstring>
 #include <charconv>
@@ -15,6 +16,18 @@ bool ends_with(std::string_view text, std::string_view needle){
 bool contains(std::string_view text, std::string_view needle){
     return text.find(needle) != std::string_view::npos;
 }
+
+std::string getDeviceId() {
+    char id[2 * PICO_UNIQUE_BOARD_ID_SIZE_BYTES + 1]; // 16 znaków hex + '\0'
+    pico_get_unique_board_id_string(id, sizeof(id));
+    return std::string(id); // np. "E6614103E7234A29"
+}
+
+std::string generateUniqueDeviceName()
+{
+    return std::string("yalc_") + getDeviceId();
+}
+
 }
 
 void mqtt_callback(mqtt_client_t* client, void* arg, mqtt_connection_status_t status)
@@ -294,11 +307,11 @@ MqttConfig MqttManager::readStoredConfig()
     else
     {
         cfg.enabled = false;
-        cfg.device_name = "yalc_001";
-        cfg.server = "192.168.50.150";
+        cfg.device_name = generateUniqueDeviceName();
+        cfg.server = "192.168.0.1";
         cfg.port = 1883;
-        cfg.user = "mqtt";
-        cfg.password = "mqtt1";
+        cfg.user = "";
+        cfg.password = "";
     }
 
     return cfg;
