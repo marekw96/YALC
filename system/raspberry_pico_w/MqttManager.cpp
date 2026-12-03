@@ -197,6 +197,11 @@ void MqttManager::connection_callback(mqtt_connection_status_t newStatus)
         {
             printf("[MqttManager]connection_callback publish online failed\n");
         }
+
+        if(app.isAnimationEnabled)
+            publishEnabled();
+        else
+            publishDisabled();
     }
     else {
         switch(newStatus){
