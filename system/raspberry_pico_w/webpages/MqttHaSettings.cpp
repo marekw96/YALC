@@ -77,7 +77,7 @@ Response MqttHaSettingsPage::handle(const Request &request)
     Response response;
 
     response.headers.push_back(Headers::ContentType::text_html);
-    response.write(header_html);
+    web::printHeader(response, app);
 
     if(request.uri.find("/mqttHaSettings/sendHaDiscovery") == 0){
         handleSendHaDiscovery(request, response);

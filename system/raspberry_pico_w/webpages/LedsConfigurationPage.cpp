@@ -4,6 +4,7 @@
 #include "static/footer.html.hpp"
 
 #include "LedsConfiguration.hpp"
+#include "WebHelpers.hpp"
 
 LedsConfigurationPage::LedsConfigurationPage(Application &app)
     :app(app)
@@ -26,7 +27,7 @@ Response LedsConfigurationPage::handle(const Request &request)
     };
 
     response.headers.push_back(Headers::ContentType::text_html);
-    response.write(header_html);
+    web::printHeader(response, app);
 
     if(request.uri.find("/leds/change") == 0){
         handleChaningPixelsNumber(request, response);

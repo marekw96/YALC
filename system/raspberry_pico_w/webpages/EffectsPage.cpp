@@ -4,6 +4,7 @@
 #include "static/header.html.hpp"
 #include "static/footer.html.hpp"
 
+#include "WebHelpers.hpp"
 
 EffectsPage::EffectsPage(Application &app)
     :app(app)
@@ -13,7 +14,7 @@ Response EffectsPage::handle(const Request &request)
 {
     Response response;
     response.headers.push_back(Headers::ContentType::text_html);
-    response.write(header_html);
+    web::printHeader(response, app);
     bool printContent = true;
 
     if(request.uri.find("/effects/select/") == 0){

@@ -4,6 +4,7 @@
 #include "static/footer.html.hpp"
 
 #include "hardware/watchdog.h"
+#include "WebHelpers.hpp"
 
 RebootPage::RebootPage(Application &app)
     :app(app)
@@ -14,7 +15,7 @@ Response RebootPage::handle(const Request &request)
 {
     Response response;
     response.headers.push_back(Headers::ContentType::text_html);
-    response.write(header_html);
+    web::printHeader(response, app);
 
     if(request.uri.find("/reboot/yes") == 0){
         handleRebootAgreement(request, response);
