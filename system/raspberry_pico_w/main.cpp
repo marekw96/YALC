@@ -43,6 +43,7 @@ void disableAnimationHandler(Application& app)
 
     app.isAnimationEnabled = false;
     app.mqttManager->publishDisabled();
+    saveApplicationState(app);
 }
 
 void enableAnimationHandler(Application& app)
@@ -51,6 +52,7 @@ void enableAnimationHandler(Application& app)
 
     app.isAnimationEnabled = true;
     app.mqttManager->publishEnabled();
+    saveApplicationState(app);
 }
 
 void core_with_non_rt_stuff() {
@@ -200,6 +202,8 @@ int main() {
         storage.store("cfg/leds", "0\n100");
         storage.store("cfg/init", 1);
     }
+
+    readApplicationState(application);
 
     if(!application.effectsManager->init()) {
         printf("Failed to init effectsManager but keep going... \n");

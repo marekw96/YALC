@@ -34,3 +34,7 @@ struct Application {
     EnableAnimationFunc enableAnimation;
     DisableAnimationFunc disableAnimation;
 };
+
+void saveApplicationState(Application& app);
+
+void readApplicationState(Application& app);
