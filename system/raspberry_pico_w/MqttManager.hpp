@@ -26,7 +26,8 @@ enum MqttStatus {
     TIMEOUT,
     INVALID_IP,
     TRIGGERED_START,
-    STARTED
+    STARTED,
+    DISABLING
 };
 
 enum HaSendDiscoveryStatus {
@@ -62,6 +63,8 @@ static inline const char* to_str(MqttStatus status)
             return "TRIGGERED_START";
         case MqttStatus::STARTED:
             return "STARTED";
+        case MqttStatus::DISABLING:
+            return "DISABLING";
         default:
             return "?";
     }
@@ -106,5 +109,6 @@ private:
     MqttConfig readStoredConfig();
     std::string prepareDiscoveryMessageLight() const;
     void handleOnOff(std::string_view payload);
+    void disconnect();
 };
 

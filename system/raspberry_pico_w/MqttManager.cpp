@@ -72,8 +72,13 @@ void MqttManager::updateConfig(const MqttConfig& newConfig)
 {
     if(newConfig.enabled != config.enabled)
     {
-        if(newConfig.enabled){
+        if(newConfig.enabled)
+        {
             status = MqttStatus::TRIGGERED_START;
+        }
+        else
+        {
+            status = MqttStatus::DISABLING;
         }
     }
     config = newConfig;
@@ -166,17 +171,31 @@ void MqttManager::periodic()
             status = MqttStatus::STARTED;
         }
     }
-    if(getStatus() == MqttStatus::CONNECTED)
+    else if(getStatus() == MqttStatus::DISABLING)
     {
-        for(const auto& cmd: receivedCommands)
+        disconnect();
+        status = MqttStatus::DISCONNECTED;
+    }
+    else if(getStatus() == MqttStatus::CONNECTED)
+    {
+        if(!mqtt_client_is_connected(mqtt))
         {
-            printf("[MqttManager]periodic topic: %s payload %s\n", cmd.topic.c_str(), cmd.payload.c_str());
-            if(ends_with(cmd.topic, "lamp/set")){
-                handleOnOff(cmd.payload);
-            }
+            printf("[MqttManager]periodic mqtt is not connected, reconnecting!\n");
+            disconnect();
+            start();
         }
+        else
+        {
+            for(const auto& cmd: receivedCommands)
+            {
+                printf("[MqttManager]periodic topic: %s payload %s\n", cmd.topic.c_str(), cmd.payload.c_str());
+                if(ends_with(cmd.topic, "lamp/set")){
+                    handleOnOff(cmd.payload);
+                }
+            }
 
-        receivedCommands.clear();
+            receivedCommands.clear();
+        }
     }
 }
 
@@ -376,4 +395,10 @@ void MqttManager::handleOnOff(std::string_view payload)
     {
         app.enableAnimation(app);
     }
+}
+
+void MqttManager::disconnect()
+{
+    mqtt_disconnect(mqtt);
+    mqtt_client_free(mqtt);
 }
