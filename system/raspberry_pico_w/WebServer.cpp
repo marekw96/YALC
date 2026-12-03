@@ -1,5 +1,6 @@
 #include "WebServer.hpp"
 #include "lwipopts.h"
+#include <cctype>
 
 enum class ParseResult {
     DONE,
@@ -38,6 +39,9 @@ struct ParseProgress {
 static err_t close_connection(tcp_pcb* pcb, httpState * hs, bool abort = false);
 
 ParseProgress parseHttpVersion(Request& request, char* data, uint32_t data_size) {
+    if(data_size < 8)
+        return {ParseResult::IN_PROGRESS, 0};
+
     if(data[0] != 'H'
        || data[1] != 'T'
        || data[2] != 'T'
@@ -73,15 +77,18 @@ ParseProgress parseUri(Request& request, char* data, uint32_t data_size) {
 }
 
 ParseProgress parseMethod(Request& request, char* data, uint32_t data_size) {
+    if(data_size < 3)
+        return {ParseResult::IN_PROGRESS, 0};
+
     if(data[0] == 'G' && data[1] == 'E' && data[2] == 'T'){
         request.method = MethodType::GET;
         return {ParseResult::DONE, 3};
     }
-    else if(data[0] == 'P' && data[1] == 'O' && data[2] == 'S' && data[3] == 'T'){
+    else if(data_size >= 4 && data[0] == 'P' && data[1] == 'O' && data[2] == 'S' && data[3] == 'T'){
         request.method = MethodType::POST;
         return {ParseResult::DONE, 4};
     }
-    else if(data[0] == 'H' && data[1] == 'E' && data[2] == 'A' && data[3] == 'D'){
+    else if(data_size >= 4 && data[0] == 'H' && data[1] == 'E' && data[2] == 'A' && data[3] == 'D'){
         request.method = MethodType::HEAD;
         return {ParseResult::DONE, 4};
     }
@@ -89,23 +96,23 @@ ParseProgress parseMethod(Request& request, char* data, uint32_t data_size) {
         request.method = MethodType::PUT;
         return {ParseResult::DONE, 3};
     }
-    else if(data[0] == 'D' && data[1] == 'E' && data[2] == 'L' && data[3] == 'E' && data[4] == 'T' && data[5] == 'E'){
+    else if(data_size >= 6 && data[0] == 'D' && data[1] == 'E' && data[2] == 'L' && data[3] == 'E' && data[4] == 'T' && data[5] == 'E'){
         request.method = MethodType::DELETE;
         return {ParseResult::DONE, 6};
     }
-    else if(data[0] == 'O' && data[1] == 'P' && data[2] == 'T' && data[3] == 'I' && data[4] == 'O' && data[5] == 'N' && data[6] == 'S'){
+    else if(data_size >= 7 && data[0] == 'O' && data[1] == 'P' && data[2] == 'T' && data[3] == 'I' && data[4] == 'O' && data[5] == 'N' && data[6] == 'S'){
         request.method = MethodType::OPTIONS;
         return {ParseResult::DONE, 7};
     }
-    else if(data[0] == 'T' && data[1] == 'R' && data[2] == 'A' && data[3] == 'C' && data[4] == 'E'){
+    else if(data_size >= 5 && data[0] == 'T' && data[1] == 'R' && data[2] == 'A' && data[3] == 'C' && data[4] == 'E'){
         request.method = MethodType::TRACE;
         return {ParseResult::DONE, 5};
     }
-    else if(data[0] == 'C' && data[1] == 'O' && data[2] == 'N' && data[3] == 'N' && data[4] == 'E' && data[5] == 'C' && data[6] == 'T'){
+    else if(data_size >= 7 && data[0] == 'C' && data[1] == 'O' && data[2] == 'N' && data[3] == 'N' && data[4] == 'E' && data[5] == 'C' && data[6] == 'T'){
         request.method = MethodType::CONNECT;
         return {ParseResult::DONE, 7};
     }
-    else if(data[0] == 'P' && data[1] == 'A' && data[2] == 'T' && data[3] == 'C' && data[4] == 'H'){
+    else if(data_size >= 5 && data[0] == 'P' && data[1] == 'A' && data[2] == 'T' && data[3] == 'C' && data[4] == 'H'){
         request.method = MethodType::PATCH;
         return {ParseResult::DONE, 5};
     }
@@ -116,34 +123,56 @@ ParseProgress parseMethod(Request& request, char* data, uint32_t data_size) {
 }
 
 ParseProgress parseHeader(Request& request, char* data, uint32_t data_size) {
+    if(data_size < 2)
+        return {ParseResult::IN_PROGRESS, 0};
+
     //printf("parseHeader  data[0] %d data[1] %d\n",data[0], data[1]);
     if(data[0] == '\r' && data[1] == '\n')
         return {ParseResult::DONE, 2};
 
     //Find name
     auto separator_pos = 0u;
-    for(separator_pos; separator_pos < data_size && data[separator_pos] != ':' && data[separator_pos] != '\r' && data[separator_pos] != '\n'; ++separator_pos){}
+    for(; separator_pos < data_size && data[separator_pos] != ':' && data[separator_pos] != '\r' && data[separator_pos] != '\n'; ++separator_pos){}
     //printf("separator_pos %d\n", separator_pos);
 
     if(separator_pos == data_size)
+        return {ParseResult::IN_PROGRESS, 0};
+    if(data[separator_pos] != ':')
         return {ParseResult::ERROR, 0};
 
     //Find value
-    auto* data2 = data + separator_pos + 2;
-    data_size -= separator_pos + 2;
-    auto value_pos = 0u;
-    for(value_pos; value_pos < data_size && data2[value_pos] != '\r' && data2[value_pos] != '\n'; ++value_pos){}
+    auto value_start = separator_pos + 1;
+    while(value_start < data_size && (data[value_start] == ' ' || data[value_start] == '\t')) {
+        ++value_start;
+    }
 
-    if(value_pos == data_size)
-        return {ParseResult::ERROR, 0};
+    auto value_end = value_start;
+    while(value_end < data_size && data[value_end] != '\r' && data[value_end] != '\n') {
+        ++value_end;
+    }
+
+    if(value_end == data_size)
+        return {ParseResult::IN_PROGRESS, 0};
+
+    uint32_t line_end = value_end;
+    if(data[line_end] == '\r') {
+        if(line_end + 1 >= data_size)
+            return {ParseResult::IN_PROGRESS, 0};
+        if(data[line_end + 1] == '\n')
+            line_end += 2;
+        else
+            line_end += 1;
+    } else {
+        line_end += 1;
+    }
 
     Header newHeader;
     newHeader.name = std::string(data, separator_pos);
-    newHeader.value = std::string(data2, value_pos);
+    newHeader.value = std::string(data + value_start, value_end - value_start);
 
     request.headers.push_back(newHeader);
 
-    return {ParseResult::IN_PROGRESS, separator_pos+ value_pos + 4};
+    return {ParseResult::IN_PROGRESS, line_end};
 }
 
 std::string escapeHTML(const std::string& data) {
@@ -233,6 +262,9 @@ std::string escapeHTML(const std::string& data) {
 }
 
 ParseProgress parseParameters(Request& request, char* data, uint32_t data_size, Parameter::Type type) {
+    if(data_size == 0)
+        return {ParseResult::DONE, 0};
+
     if(data[0] == ' ' || data[0] == 0)
         return {ParseResult::DONE, 1};
 
@@ -241,7 +273,7 @@ ParseProgress parseParameters(Request& request, char* data, uint32_t data_size, 
 
     //Find and copy name
     auto separator_pos = 0u;
-    for(separator_pos; separator_pos < data_size && data[separator_pos] != '='  && data[separator_pos] != ' ' && data[separator_pos] != 0; ++separator_pos){}
+    for(; separator_pos < data_size && data[separator_pos] != '='  && data[separator_pos] != ' ' && data[separator_pos] != 0; ++separator_pos){}
 
     //printf("data_size %d\n", data_size);
     //printf("separator_pos %d\n", separator_pos);
@@ -255,7 +287,7 @@ ParseProgress parseParameters(Request& request, char* data, uint32_t data_size, 
     auto* data2 = data + separator_pos + 1;
     data_size -= separator_pos + 1;
     auto value_pos = 0u;
-    for(value_pos; value_pos <= data_size && data2[value_pos] != '&' && data2[value_pos] != ' ' && data2[value_pos] != 0; ++value_pos){}
+    for(; value_pos < data_size && data2[value_pos] != '&' && data2[value_pos] != ' ' && data2[value_pos] != 0; ++value_pos){}
 
     // printf("value_pos %d\n", value_pos);
     // printf("data_size %d\n", data_size);
@@ -281,25 +313,29 @@ ParseProgress parseParameters(Request& request, char* data, uint32_t data_size, 
     return {ParseResult::IN_PROGRESS, separator_pos+ value_pos+1};
 }
 
-ParseProgress parseHeaders(char* data, Request& request) {
+ParseProgress parseHeaders(char* data, uint32_t data_size, Request& request) {
     constexpr int CLFR_SIZE = 2;
     auto offset = 0u;
-    auto result = parseMethod(request, data, 8*1024);
-    if(result.result == ParseResult::ERROR)
-        return {ParseResult::ERROR, offset};
+    auto result = parseMethod(request, data, data_size);
+    if(result.result != ParseResult::DONE)
+        return {result.result, offset};
     offset += result.end_at + 1;
+    if(offset >= data_size)
+        return {ParseResult::IN_PROGRESS, 0};
 
-    result = parseUri(request, data + offset, 8*1024 - offset);
+    result = parseUri(request, data + offset, data_size - offset);
     if(result.result == ParseResult::ERROR)
         return {ParseResult::ERROR, offset};
     offset += result.end_at;
+    if(offset >= data_size)
+        return {ParseResult::IN_PROGRESS, 0};
 
     if(data[offset] == '?'){
-        result.result == ParseResult::IN_PROGRESS;
+        result.result = ParseResult::IN_PROGRESS;
         ++offset;
         auto maxParameters = 32;
-        for(int i = 0; i < maxParameters; ++i) {
-            result = parseParameters(request, data + offset, 8*1024 - offset, Parameter::Type::GET);
+        for(int i = 0; i < maxParameters && offset < data_size; ++i) {
+            result = parseParameters(request, data + offset, data_size - offset, Parameter::Type::GET);
             if(result.result != ParseResult::IN_PROGRESS)
                 break;
 
@@ -307,18 +343,29 @@ ParseProgress parseHeaders(char* data, Request& request) {
         }
     }
     ++offset;
+    if(offset >= data_size)
+        return {ParseResult::IN_PROGRESS, 0};
 
-    result = parseHttpVersion(request, data + offset, 8*1024 - offset);
-    if(result.result == ParseResult::ERROR)
-        return {ParseResult::ERROR, offset};
+    result = parseHttpVersion(request, data + offset, data_size - offset);
+    if(result.result != ParseResult::DONE)
+        return {result.result, offset};
     offset += result.end_at + 1 + CLFR_SIZE;
 
-    result.result == ParseResult::IN_PROGRESS;
-    auto maxHeaders = 16;
-    for(int i = 0; i < maxHeaders ; ++i){
-        result = parseHeader(request, data + offset, 8*1024 - offset);
-        if(result.result != ParseResult::IN_PROGRESS)
+    result.result = ParseResult::IN_PROGRESS;
+    constexpr int maxHeaders = 64;
+    for(int i = 0; i < maxHeaders; ++i){
+        if(offset >= data_size) {
+            result.result = ParseResult::IN_PROGRESS;
             break;
+        }
+
+        result = parseHeader(request, data + offset, data_size - offset);
+        if(result.result != ParseResult::IN_PROGRESS) {
+            if(result.result == ParseResult::DONE) {
+                offset += result.end_at;
+            }
+            break;
+        }
 
         offset += result.end_at;
     }
@@ -374,32 +421,42 @@ static err_t sendResponse(tcp_pcb* pcb, const Response& response){
     return ERR_OK;
 }
 
+static bool equalsIgnoreCase(const std::string& a, const char* b) {
+    size_t i = 0;
+    for(; i < a.size() && b[i] != '\0'; ++i) {
+        if(std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i])))
+            return false;
+    }
+    return i == a.size() && b[i] == '\0';
+}
+
 static ParseProgress parsePOST(char* data, uint32_t size, Request& request) {
-    auto contentLength = size;
+    uint32_t contentLength = size;
 
     for(const auto& header: request.headers) {
-        if(header.name == "Content-Length") {
-            contentLength = std::atoi(header.value.c_str());
-            if(contentLength == 0)
+        if(equalsIgnoreCase(header.name, "Content-Length")) {
+            int parsedLength = std::atoi(header.value.c_str());
+            if(parsedLength < 0)
                 return {ParseResult::ERROR, 0};
+            contentLength = static_cast<uint32_t>(parsedLength);
             break;
         }
     }
 
-    // printf("Content-Length: %d\n", contentLength);
-    // printf("Size: %d\n", size);
+    if(contentLength == 0) {
+        return {ParseResult::DONE, 0};
+    }
 
-    if(contentLength + 2 > size) {
+    if(contentLength > size) {
         return {ParseResult::IN_PROGRESS, 0};
     }
 
     ParseProgress result;
-
-    result.result == ParseResult::IN_PROGRESS;
-    result.end_at = 2;
+    result.result = ParseResult::IN_PROGRESS;
+    result.end_at = 0;
     auto maxParameters = 32;
     for(int i = 0; i < maxParameters; ++i) {
-        auto partialResult = parseParameters(request, data + result.end_at, contentLength - result.end_at+1, Parameter::Type::POST);
+        auto partialResult = parseParameters(request, data + result.end_at, contentLength - result.end_at, Parameter::Type::POST);
         if(partialResult.result != ParseResult::IN_PROGRESS)
             break;
 
@@ -433,26 +490,30 @@ static err_t http_recv(void *arg, tcp_pcb *pcb, pbuf *p, err_t err)
         return ERR_OK;
     }
 
-    auto len = p->tot_len;
-    pbuf_copy_partial(p, hs->payload + hs->payloadSize, 8*1024 - hs->payloadSize, 0);
+    constexpr uint32_t maxPayload = sizeof(hs->payload) - 1;
+    uint32_t available = hs->payloadSize < maxPayload ? maxPayload - hs->payloadSize : 0;
+    uint32_t toCopy = p->tot_len < available ? p->tot_len : available;
+    if(toCopy > 0) {
+        pbuf_copy_partial(p, hs->payload + hs->payloadSize, toCopy, 0);
+        hs->payloadSize += toCopy;
+    }
     tcp_recved(pcb, p->tot_len);
     pbuf_free(p);
-    hs->payloadSize += len;
-    hs->payload[hs->payloadSize + len] = 0;
-    //printf("PAYLOAD[%d]\n%s\n------------\n",len, hs->payload);
+    hs->payload[hs->payloadSize] = 0;
+    //printf("PAYLOAD[%d]\n%s\n------------\n", hs->payloadSize, hs->payload);
 
     Request request;
-    auto result = parseHeaders(hs->payload, request);
+    auto result = parseHeaders(hs->payload, hs->payloadSize, request);
     hs->parsed = result.end_at;
     //printf("hs->parsed: %d\n", hs->parsed);
     //printf("hs->payloadSize: %d\n", hs->payloadSize);
     printRequestLight(request);
 
-    if(request.method == MethodType::POST) {
+    if(result.result == ParseResult::DONE && request.method == MethodType::POST) {
         result = parsePOST(hs->payload + hs->parsed, hs->payloadSize - hs->parsed, request);
     }
 
-    //printf("result.result: %s\n", to_char(result.result));
+    // printf("result.result: %s\n", to_char(result.result));
 
     if(result.result == ParseResult::DONE) {
         //debug_print(request);

@@ -10,6 +10,7 @@ class LedString_ws2812 {
 
         void init();
         void update();
+        void forceUpdate();
 
         //YALC specyfic functions
         uint64_t ledsCount() const;

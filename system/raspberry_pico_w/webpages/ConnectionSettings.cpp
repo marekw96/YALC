@@ -4,6 +4,7 @@
 
 #include "static/header.html.hpp"
 #include "static/footer.html.hpp"
+#include "WebHelpers.hpp"
 
 ConnectionSettingsPage::ConnectionSettingsPage(Application &app)
     :app(app)
@@ -14,7 +15,7 @@ Response ConnectionSettingsPage::handle(const Request &request)
     Response response;
 
     response.headers.push_back(Headers::ContentType::text_html);
-    response.write(header_html);
+    web::printHeader(response, app);
 
     if(request.uri.find("/connectionSettings/changeSTA") == 0){
         handleChangeSTA(request, response);

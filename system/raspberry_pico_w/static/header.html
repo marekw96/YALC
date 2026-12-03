@@ -36,6 +36,27 @@
             width: 100%;
           }
         }
+        .switch {
+          appearance: none;
+          width: 50px;
+          height: 28px;
+          background: #ccc;
+          border-radius: 28px;
+          position: relative;
+          cursor: pointer;
+          transition: background 0.25s;
+        }
+        .switch::before {
+          content: "";
+          position: absolute;
+          inset: 3px auto 3px 3px;
+          width: 22px;
+          background: #fff;
+          border-radius: 50%;
+          transition: transform 0.25s;
+        }
+        .switch:checked { background: #2196f3; }
+        .switch:checked::before { transform: translateX(22px); }
         </style>
         </head>
 </head>
@@ -47,9 +68,25 @@
 
       <div style="overflow:auto">
         <div class="menu">
+          OFF <input id="powerSwitch" type="checkbox" role="switch" class="switch" $IsAnimationEnabled> ON
+<script>
+  const toggle = document.getElementById('powerSwitch');
+  toggle.addEventListener('change', async (e) => {
+    const endpoint = e.target.checked ? '/api/power/on' : '/api/power/off';
+    try {
+      const response = await fetch(endpoint, { method: 'GET' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    } catch (err) {
+      console.error('Request failed:', err);
+      // Revert the switch if the server didn't accept the change
+      e.target.checked = !e.target.checked;
+    }
+  });
+</script>
           <a href="/connectionSettings">Connection</a>
           <a href="/effects">Effects</a>
           <a href="/leds">Leds</a>
+          <a href="/mqttHaSettings">MQTT & HA</a>
           <a href="/reboot">Reboot</a>
         </div>
 
