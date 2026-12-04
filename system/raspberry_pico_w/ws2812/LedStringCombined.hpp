@@ -2,6 +2,7 @@
 
 #include "Application.hpp"
 #include <algorithm>
+#include "MqttManager.hpp"
 
 template <typename A, typename B>
 class LedStringCombined {
@@ -66,6 +67,10 @@ public:
         b.setBrightness(v);
 
         app.storage->store("/cfg/brightness", brighntess);
+
+        if(app.isAnimationEnabled){
+            app.mqttManager->publishEnabled();
+        }
     }
 
     uint8_t getBrightness() const {

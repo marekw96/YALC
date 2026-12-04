@@ -14,6 +14,16 @@
 #include "InternetManager.hpp"
 
 namespace {
+std::optional<uint16_t> to_uint16(std::string_view sv) {
+    uint16_t value = 0;
+    auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), value);
+
+    if (ec == std::errc{} && ptr == sv.data() + sv.size()) {
+        return value;
+    }
+    return std::nullopt;
+}
+
 bool ends_with(std::string_view text, std::string_view needle){
     return text.size() >= needle.size() &&
            text.substr(text.size() - needle.size()) == needle;
@@ -58,33 +68,54 @@ size_t skipJsonToken(const std::vector<jsmntok_t>& tokens, size_t idx)
     return next;
 }
 
-std::optional<std::string_view> findObjectStringValue(
+const jsmntok_t* findObjectToken(
     std::string_view json,
     const std::vector<jsmntok_t>& tokens,
     std::string_view key)
 {
     if (tokens.empty() || tokens[0].type != JSMN_OBJECT) {
-        return std::nullopt;
+        return nullptr;
     }
 
     size_t idx = 1;
     for (int pair = 0; pair < tokens[0].size && idx + 1 < tokens.size(); ++pair) {
         const jsmntok_t& keyTok = tokens[idx];
         if (keyTok.type != JSMN_STRING || keyTok.size != 1) {
-            return std::nullopt;
+            return nullptr;
         }
 
         const size_t valIdx = idx + 1;
         if (tokenView(json, keyTok) == key) {
-            if (tokens[valIdx].type == JSMN_STRING) {
-                return tokenView(json, tokens[valIdx]);
-            }
-            return std::nullopt;
+            return &tokens[valIdx];
         }
 
         idx = skipJsonToken(tokens, valIdx);
     }
 
+    return nullptr;
+}
+
+std::optional<std::string_view> findObjectStringValue(
+    std::string_view json,
+    const std::vector<jsmntok_t>& tokens,
+    std::string_view key)
+{
+    const jsmntok_t* tok = findObjectToken(json, tokens, key);
+    if (tok != nullptr && tok->type == JSMN_STRING) {
+        return tokenView(json, *tok);
+    }
+    return std::nullopt;
+}
+
+std::optional<uint16_t> findObjectUint16Value(
+    std::string_view json,
+    const std::vector<jsmntok_t>& tokens,
+    std::string_view key)
+{
+    const jsmntok_t* tok = findObjectToken(json, tokens, key);
+    if (tok != nullptr && tok->type == JSMN_PRIMITIVE) {
+        return to_uint16(tokenView(json, *tok));
+    }
     return std::nullopt;
 }
 
@@ -358,7 +389,7 @@ void MqttManager::publishEnabled()
     if(getStatus() == MqttStatus::CONNECTED)
     {
         auto topic_online = std::string("yalc/") + config.device_name + "/lamp/state";
-        std::string payload = "{\"state\":\"ON\", \"brightness\":100}";
+        std::string payload = std::string("{\"state\":\"ON\", \"brightness\":") + std::to_string(app.display->getBrightness()) + "}";
         auto err = mqtt_publish(mqtt, topic_online.c_str(), payload.c_str(), payload.size(), 1, 1, nullptr, nullptr);
 
         printf("[MqttManager]publishEnabled\n");
@@ -471,6 +502,11 @@ void MqttManager::handleOnOff(std::string_view payload)
     }
     else if (*state == "ON")
     {
+        const auto brightness = findObjectUint16Value(payload, tokens, "brightness");
+        if (brightness && *brightness <= 100)
+        {
+            app.display->setBrightness(static_cast<uint8_t>(*brightness));
+        }
         app.enableAnimation(app);
     }
 }
