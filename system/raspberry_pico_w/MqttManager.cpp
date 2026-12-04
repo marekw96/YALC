@@ -1,11 +1,16 @@
 #include "MqttManager.hpp"
-#include "MqttManager.hpp"
+
+#define JSMN_STATIC
+#define JSMN_STRICT
+#include "jsmn.h"
 
 #include "pico/cyw43_arch.h"
 #include "pico/unique_id.h"
 #include <sstream>
 #include <cstring>
 #include <charconv>
+#include <optional>
+#include <vector>
 #include "InternetManager.hpp"
 
 namespace {
@@ -14,8 +19,73 @@ bool ends_with(std::string_view text, std::string_view needle){
            text.substr(text.size() - needle.size()) == needle;
 }
 
-bool contains(std::string_view text, std::string_view needle){
-    return text.find(needle) != std::string_view::npos;
+std::vector<jsmntok_t> parseJson(std::string_view json)
+{
+    if (json.empty()) {
+        return {};
+    }
+
+    jsmn_parser parser;
+    jsmn_init(&parser);
+    const int tokenCount = jsmn_parse(&parser, json.data(), json.size(), nullptr, 0);
+    if (tokenCount <= 0) {
+        return {};
+    }
+
+    std::vector<jsmntok_t> tokens(static_cast<size_t>(tokenCount));
+    jsmn_init(&parser);
+    const int parsed = jsmn_parse(&parser, json.data(), json.size(), tokens.data(), tokens.size());
+    if (parsed < 0) {
+        return {};
+    }
+    tokens.resize(static_cast<size_t>(parsed));
+    return tokens;
+}
+
+std::string_view tokenView(std::string_view json, const jsmntok_t& tok)
+{
+    return json.substr(static_cast<size_t>(tok.start),
+                       static_cast<size_t>(tok.end - tok.start));
+}
+
+size_t skipJsonToken(const std::vector<jsmntok_t>& tokens, size_t idx)
+{
+    const int end = tokens[idx].end;
+    size_t next = idx + 1;
+    while (next < tokens.size() && tokens[next].start < end) {
+        ++next;
+    }
+    return next;
+}
+
+std::optional<std::string_view> findObjectStringValue(
+    std::string_view json,
+    const std::vector<jsmntok_t>& tokens,
+    std::string_view key)
+{
+    if (tokens.empty() || tokens[0].type != JSMN_OBJECT) {
+        return std::nullopt;
+    }
+
+    size_t idx = 1;
+    for (int pair = 0; pair < tokens[0].size && idx + 1 < tokens.size(); ++pair) {
+        const jsmntok_t& keyTok = tokens[idx];
+        if (keyTok.type != JSMN_STRING || keyTok.size != 1) {
+            return std::nullopt;
+        }
+
+        const size_t valIdx = idx + 1;
+        if (tokenView(json, keyTok) == key) {
+            if (tokens[valIdx].type == JSMN_STRING) {
+                return tokenView(json, tokens[valIdx]);
+            }
+            return std::nullopt;
+        }
+
+        idx = skipJsonToken(tokens, valIdx);
+    }
+
+    return std::nullopt;
 }
 
 std::string getDeviceId() {
@@ -387,11 +457,19 @@ std::string MqttManager::prepareDiscoveryMessageLight() const
 
 void MqttManager::handleOnOff(std::string_view payload)
 {
-    if(contains(payload, "\"OFF\""))
+    const auto tokens = parseJson(payload);
+    const auto state = findObjectStringValue(payload, tokens, "state");
+    if (!state)
+    {
+        printf("[MqttManager]handleOnOff failed to parse state from payload\n");
+        return;
+    }
+
+    if (*state == "OFF")
     {
         app.disableAnimation(app);
     }
-    else if(contains(payload, "\"ON\""))
+    else if (*state == "ON")
     {
         app.enableAnimation(app);
     }

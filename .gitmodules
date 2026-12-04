@@ -16,3 +16,6 @@
 [submodule "system/raspberry_pico_w/littlefs-lib"]
 	path = system/raspberry_pico_w/littlefs-lib
 	url = https://github.com/lurk101/littlefs-lib.git
+[submodule "system/raspberry_pico_w/jsmn"]
+	path = system/raspberry_pico_w/jsmn
+	url = https://github.com/zserge/jsmn.git

@@ -72,7 +72,6 @@ static inline void printHeader(Response& response, Application& app)
 {
     auto header_replaced = replace(header_html, "$IsAnimationEnabled", app.isAnimationEnabled ? "checked" : "");
     header_replaced = replace(header_replaced, "$brightnessValue", std::to_string(static_cast<int>(app.display->getBrightness())));
-    printf("print-header %s\n", std::to_string(static_cast<int>(app.display->getBrightness())).c_str());
     response.write(header_replaced);
 }
 }
