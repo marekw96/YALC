@@ -1,6 +1,7 @@
 #ifndef WS2812_H
 #define WS2812_H
 
+#include <cstdint>
 #include "pico/types.h"
 #include "hardware/pio.h"
 
@@ -40,6 +41,8 @@ class WS2812 {
         void fill(uint32_t color, uint first);
         void fill(uint32_t color, uint first, uint count);
         void show();
+        void refresh();
+        void setBrightness(uint8_t brightness);
         uint size() const;
 
     private:
@@ -49,9 +52,11 @@ class WS2812 {
         uint sm;
         DataByte bytes[4];
         uint32_t *data;
+        uint16_t brightnessFactor = 256;
 
         void initialize(uint pin, uint length, PIO pio, uint sm, DataByte b1, DataByte b2, DataByte b3, DataByte b4);
         uint32_t convertData(uint32_t rgbw);
+        uint32_t applyBrightness(uint32_t word) const;
 
 };
 

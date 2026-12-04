@@ -9,7 +9,7 @@ public:
     Response handle(const Request& request);
     RequestHandler getHandler();
 private:
-    Application app;
+    Application& app;
 
     void handleRebootAgreement(const Request& request, Response& response);
 };

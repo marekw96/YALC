@@ -10,7 +10,7 @@ public:
     RequestHandler getHandler();
 
 private:
-    Application app;
+    Application& app;
 
     void handleChangeSTA(const Request& request, Response& response);
     void handleChangeAP(const Request& request, Response& response);

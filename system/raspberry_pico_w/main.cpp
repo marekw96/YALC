@@ -27,6 +27,7 @@
 #include "webpages/RebootPage.hpp"
 #include "webpages/MqttHaSettings.hpp"
 #include "webpages/api/PowerApi.hpp"
+#include "webpages/api/BrightnessApi.hpp"
 
 #include "UDPSocket.hpp"
 #include "Discover.hpp"
@@ -93,6 +94,7 @@ void core_with_non_rt_stuff() {
     RebootPage rebootPage(application);
     MqttHaSettingsPage mqttHaSettingsPage(application);
     PowerApi powerApi(application);
+    BrightnessApi brightnessApi(application);
 
     webServer.registerHandler(connectionSettingsPage.getHandler());
     webServer.registerHandler(effectsPage.getHandler());
@@ -101,6 +103,7 @@ void core_with_non_rt_stuff() {
     webServer.registerHandler(indexPage.getHandler());
     webServer.registerHandler(mqttHaSettingsPage.getHandler());
     webServer.registerHandler(powerApi.getHandler());
+    webServer.registerHandler(brightnessApi.getHandler());
 
     DigitalInput digitalInput_7("DigitalPin 7", 7);
     NCInput NCInputDigital("N/C", InputType::DIGITAL);
@@ -111,7 +114,7 @@ void core_with_non_rt_stuff() {
 
     LedString_ws2812 ledString1(0, ledsConfiguration.getPixelsFor(0), to_colorOrder(ledsConfiguration.getColorConfig(0)));
     LedString_ws2812 ledString2(1, ledsConfiguration.getPixelsFor(1), to_colorOrder(ledsConfiguration.getColorConfig(1)));
-    LedStringCombined ledStrings(ledString1, ledString2);
+    LedStringCombined ledStrings(ledString1, ledString2, application);
     application.display = &ledStrings;
 
     AnimationEngine vm(ledStrings);

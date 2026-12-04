@@ -1,12 +1,18 @@
 #pragma once
 
+#include "Application.hpp"
+#include <algorithm>
+#include "MqttManager.hpp"
+
 template <typename A, typename B>
 class LedStringCombined {
 public:
-    LedStringCombined(A& a, B& b) : a(a), b(b){}
+    LedStringCombined(A& a, B& b, Application& app) : a(a), b(b), app(app) {}
     void init() {
         a.init();
         b.init();
+
+        setBrightness(app.storage->read_uint32_t("/cfg/brightness"));
     }
 
     void update() {
@@ -17,6 +23,11 @@ public:
     void forceUpdate() {
         a.forceUpdate();
         b.forceUpdate();
+    }
+
+    void refresh() {
+        a.refresh();
+        b.refresh();
     }
 
     uint64_t ledsCount() const {
@@ -48,7 +59,28 @@ public:
         //drop otherwise
     }
 
+    void setBrightness(uint8_t v){
+        v = std::clamp(v, static_cast<uint8_t>(0), static_cast<uint8_t>(100));
+        printf("[LedStringCombined]setBrightness %d -> %d\n", brighntess, v);
+        brighntess = v;
+        a.setBrightness(v);
+        b.setBrightness(v);
+
+        app.storage->store("/cfg/brightness", brighntess);
+
+        if(app.isAnimationEnabled){
+            app.mqttManager->publishEnabled();
+        }
+    }
+
+    uint8_t getBrightness() const {
+        return brighntess;
+    }
+
 private:
     A& a;
     B& b;
+
+    Application& app;
+    uint8_t brighntess = 100;
 };

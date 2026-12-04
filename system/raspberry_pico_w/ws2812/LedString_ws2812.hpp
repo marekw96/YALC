@@ -17,9 +17,12 @@ class LedString_ws2812 {
         YALC::ColorOrder colorOrder() const;
         void setColors(uint32_t startPixel, byte* data, uint32_t numberOfPixels);
         void setPixel(uint32_t pixel, uint8_t r, uint8_t g, uint8_t b);
+        void setBrightness(uint8_t newValue);
+        void refresh();
 
     private:
         WS2812 leds;
         TimePoint lastUpdate;
         YALC::ColorOrder colorConfig;
+        uint8_t brightness = 100;
 };

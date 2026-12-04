@@ -88,7 +88,7 @@ public:
     const std::string& getAPPassword();
     NetworkAuth getAPPAuth();
 private:
-    Application app;
+    Application& app;
     netif _netif;
     NetworkType prefferedType = NetworkType::ACCESS_POINT;
     NetworkType requestedNetworkType = NetworkType::ACCESS_POINT;

@@ -1,5 +1,6 @@
 #include "ws2812/LedString_ws2812.hpp"
 #include "LedString_ws2812.hpp"
+#include <algorithm>
 #include <stdio.h>
 
 PIO PIN_PIO[] = {pio0, pio1};
@@ -41,9 +42,9 @@ YALC::ColorOrder LedString_ws2812::colorOrder() const
 
 void LedString_ws2812::setColors(uint32_t startPixel, byte *data, uint32_t numberOfPixels)
 {
-    for(int i = 0; i < numberOfPixels; ++i)
+    for(uint32_t i = 0; i < numberOfPixels; ++i)
     {
-        leds.setPixelColor(startPixel + i, data[3*i + 0], data[3*i + 1], data[3*i + 2]);
+        setPixel(startPixel + i, data[3*i + 0], data[3*i + 1], data[3*i + 2]);
     }
 }
 
@@ -58,4 +59,17 @@ void LedString_ws2812::setPixel(uint32_t pixel, uint8_t r, uint8_t g, uint8_t b)
         default:
             return leds.setPixelColor(pixel, g, r, b);
     }
+}
+
+void LedString_ws2812::setBrightness(uint8_t newValue)
+{
+    brightness = std::min<uint8_t>(newValue, 100);
+    leds.setBrightness(brightness);
+    refresh();
+}
+
+void LedString_ws2812::refresh()
+{
+    leds.refresh();
+    lastUpdate = Time{}.current();
 }
