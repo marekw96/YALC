@@ -11,9 +11,11 @@ class InputManager;
 class MqttManager;
 struct Application;
 
+template <typename A, typename B>
+class LedStringCombined;
+
 #include "../pythonAnimations/AnimationEngine.hpp"
 #include "ws2812/LedString_ws2812.hpp"
-#include "ws2812/LedStringCombined.hpp"
 
 using EnableAnimationFunc = void(*)(Application&);
 using DisableAnimationFunc = void(*)(Application&);
@@ -34,6 +36,8 @@ struct Application {
     EnableAnimationFunc enableAnimation;
     DisableAnimationFunc disableAnimation;
 };
+
+#include "ws2812/LedStringCombined.hpp"
 
 void saveApplicationState(Application& app);
 

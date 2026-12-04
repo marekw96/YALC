@@ -9,7 +9,7 @@ public:
     Response handle(const Request& request);
     RequestHandler getHandler();
 private:
-    Application app;
+    Application& app;
 
     void handleSelectingNewEffect(const Request& request, Response& response);
     bool handleAddingNewEffect(const Request& request, Response& response);

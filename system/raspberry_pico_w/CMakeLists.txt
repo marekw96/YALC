@@ -31,6 +31,7 @@ list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/webpages/LedsConfiguration
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/webpages/RebootPage.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/webpages/MqttHaSettings.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/webpages/api/PowerApi.cpp")
+list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/webpages/api/BrightnessApi.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/EffectsManager.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/Storage.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/LedsConfiguration.cpp")

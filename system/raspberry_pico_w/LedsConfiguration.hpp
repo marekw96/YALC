@@ -31,7 +31,7 @@ public:
 
 private:
     void storeConfig();
-    Application app;
+    Application& app;
 
     LedConfig leds[2];
 };

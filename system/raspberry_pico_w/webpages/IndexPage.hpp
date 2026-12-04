@@ -9,5 +9,5 @@ public:
     Response handle(const Request& request);
     RequestHandler getHandler();
 private:
-    Application app;
+    Application& app;
 };

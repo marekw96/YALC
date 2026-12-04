@@ -83,6 +83,24 @@
     }
   });
 </script>
+          <input type="range" min="0" max="100" value="$brightnessValue" class="slider" id="brightnessSlider" autocomplete="off">
+<script>
+  const slider = document.getElementById('brightnessSlider');
+
+  slider.addEventListener('change', async (e) => {
+    const value = Number(e.target.value);
+
+    try {
+      const response = await fetch(`/api/brightness?value=${value}`, {
+        method: 'GET'
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    } catch (err) {
+      console.error('Request failed:', err);
+    }
+  });
+</script>
+
           <a href="/connectionSettings">Connection</a>
           <a href="/effects">Effects</a>
           <a href="/leds">Leds</a>
