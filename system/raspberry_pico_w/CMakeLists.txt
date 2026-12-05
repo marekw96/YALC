@@ -2,6 +2,29 @@ message("Raspberry pico-w build")
 
 include("${PROJECT_SOURCE_DIR}/pythonAnimations/animations.cmake")
 
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+set(STATIC_HTML_DIR "${CMAKE_CURRENT_LIST_DIR}/static")
+file(GLOB STATIC_HTML_FILES CONFIGURE_DEPENDS "${STATIC_HTML_DIR}/*.html")
+set(GENERATED_STATIC_HPPS "")
+
+foreach(HTML_PATH IN LISTS STATIC_HTML_FILES)
+    get_filename_component(HTML_NAME "${HTML_PATH}" NAME)
+    set(OUT_HPP "${STATIC_HTML_DIR}/${HTML_NAME}.hpp")
+
+    add_custom_command(
+        OUTPUT "${OUT_HPP}"
+        COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/pythonAnimations/convertToHpp.py" "${HTML_PATH}" "${OUT_HPP}"
+        DEPENDS "${HTML_PATH}" "${PROJECT_SOURCE_DIR}/pythonAnimations/convertToHpp.py"
+        COMMENT "Generating ${HTML_NAME}.hpp from ${HTML_NAME}..."
+    )
+    list(APPEND GENERATED_STATIC_HPPS "${OUT_HPP}")
+endforeach()
+
+if(NOT TARGET generate_static_headers)
+    add_custom_target(generate_static_headers DEPENDS ${GENERATED_STATIC_HPPS})
+endif()
+
 add_subdirectory(pythonAnimations/py_implementation/embed_micropython/)
 
 include_directories(${YALC_PROTOCOL_INCLUDES})
@@ -46,7 +69,7 @@ list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/MqttManager.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/Application.cpp")
 
 add_executable(RpiPicoW_YALC ${YALC_PROTOCOL_SRC}  ${RPI_PICO_W_SRC})
-add_dependencies(RpiPicoW_YALC generate_animation_headers)
+add_dependencies(RpiPicoW_YALC generate_animation_headers generate_static_headers)
 
 target_include_directories(RpiPicoW_YALC PUBLIC
                           "${PROJECT_BINARY_DIR}"

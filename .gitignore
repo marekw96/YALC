@@ -10,3 +10,5 @@ pythonAnimations/py_implementation/embed_micropython/micropython_embed/
 build/
 build_test/
 .DS_Store
+
+system/raspberry_pico_w/static/*.html.hpp
