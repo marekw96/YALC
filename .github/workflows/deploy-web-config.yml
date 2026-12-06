@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - YALC2
-      - web_config
     paths:
       - "web_config/**"
       - ".github/workflows/deploy-web-config.yml"
