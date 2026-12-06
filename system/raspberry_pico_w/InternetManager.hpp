@@ -72,6 +72,8 @@ public:
     void storeSTANetowrkData(const std::string& ssid, const std::string& passwd, NetworkAuth auth);
     void storeAPData(const std::string& ssid, const std::string& passwd, NetworkAuth auth);
     bool connectToSTA();
+    int pollSTALink();
+    void disconnectSTAForTest();
     void enableAPMode();
     void deinit();
     void periodic();

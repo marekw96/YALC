@@ -31,6 +31,7 @@
 
 #include "UDPSocket.hpp"
 #include "Discover.hpp"
+#include "WebSerialConfig.hpp"
 
 Application application;
 
@@ -174,16 +175,8 @@ void delayStartup() {
 
 }
 
-int main() {
-    stdio_init_all();
-
-    delayStartup();
-
-    Storage storage;
+void initStorage(Storage& storage) {
     application.storage = &storage;
-
-    EffectsManager effectsManager(application);
-    application.effectsManager = &effectsManager;
 
     if(!application.storage->init(Storage::DO_NOT_FORMAT)) {
         printf("Failed to init storage \n");
@@ -205,6 +198,38 @@ int main() {
         storage.store("cfg/leds", "0\n100");
         storage.store("cfg/init", 1);
     }
+}
+
+constexpr uint CONFIG_MODE_GPIO = 8;
+
+int main() {
+    stdio_init_all();
+
+    gpio_init(CONFIG_MODE_GPIO);
+    gpio_set_dir(CONFIG_MODE_GPIO, GPIO_IN);
+    gpio_pull_down(CONFIG_MODE_GPIO);
+    sleep_ms(20);
+    const bool configMode = gpio_get(CONFIG_MODE_GPIO);
+
+    if(true){//configMode) {
+        Storage storage;
+        initStorage(storage);
+
+        InternetManager internet(application);
+        application.internetManager = &internet;
+        internet.init();
+
+        runWebSerialConfigMode(application, internet);
+        return 0;
+    }
+
+    delayStartup();
+
+    Storage storage;
+    initStorage(storage);
+
+    EffectsManager effectsManager(application);
+    application.effectsManager = &effectsManager;
 
     readApplicationState(application);
 
