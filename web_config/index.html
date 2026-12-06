@@ -1,31 +1,35 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>YALC — Konfigurator Wi-Fi (WebSerial)</title>
+  <title>YALC — Wi-Fi Configuration</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --bg-elevated: #1e293b;
-      --bg-input: #0b1220;
-      --border: #334155;
-      --border-focus: #38bdf8;
-      --text: #f1f5f9;
-      --text-muted: #94a3b8;
-      --accent: #0284c7;
-      --accent-hover: #0ea5e9;
-      --success: #22c55e;
-      --success-bg: rgba(34, 197, 94, 0.14);
-      --warn: #f59e0b;
-      --warn-bg: rgba(245, 158, 11, 0.14);
-      --danger: #ef4444;
-      --danger-bg: rgba(239, 68, 68, 0.14);
-      --info: #38bdf8;
-      --info-bg: rgba(56, 189, 248, 0.14);
-      --radius: 10px;
-      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --bg: #f4f5f7;
+      --panel: #ffffff;
+      --panel-sub: #f9fafb;
+      --border: #d1d5db;
+      --border-strong: #9ca3af;
+      --text: #111827;
+      --text-muted: #4b5563;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --ok-fg: #15803d;
+      --ok-bg: #f0fdf4;
+      --ok-border: #86efac;
+      --warn-fg: #b45309;
+      --warn-bg: #fffbeb;
+      --warn-border: #fcd34d;
+      --err-fg: #b91c1c;
+      --err-bg: #fef2f2;
+      --err-border: #fca5a5;
+      --info-fg: #1e40af;
+      --info-bg: #eff6ff;
+      --info-border: #93c5fd;
+      --radius: 3px;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
     * {
@@ -34,18 +38,54 @@
 
     body {
       margin: 0;
-      padding: 24px 16px 40px;
+      padding: 16px;
       background: var(--bg);
       color: var(--text);
       font-family: var(--sans);
-      line-height: 1.5;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    code,
+    .mono {
+      font-family: var(--mono);
     }
 
     .container {
-      max-width: 960px;
+      max-width: 920px;
       margin: 0 auto;
       display: grid;
-      gap: 20px;
+      gap: 12px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      padding: 10px 14px;
+      background: var(--panel-sub);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text);
+    }
+
+    .panel-body {
+      padding: 14px;
     }
 
     header.topbar {
@@ -53,23 +93,27 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      padding: 18px 22px;
-      background: var(--bg-elevated);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
+      gap: 12px;
+      padding: 12px 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px 12px;
     }
 
     .brand h1 {
       margin: 0;
-      font-size: 1.25rem;
+      font-size: 16px;
       font-weight: 700;
       letter-spacing: -0.01em;
     }
 
-    .brand p {
-      margin: 2px 0 0;
-      font-size: 0.875rem;
+    .brand-meta {
+      font-family: var(--mono);
+      font-size: 12px;
       color: var(--text-muted);
     }
 
@@ -77,127 +121,168 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
 
     .status-badge {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 0.85rem;
-      font-weight: 600;
+      gap: 7px;
+      padding: 4px 9px;
       border: 1px solid var(--border);
-      background: var(--bg-input);
+      border-radius: var(--radius);
+      background: var(--panel-sub);
       color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
     }
 
     .status-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: #64748b;
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: #9ca3af;
       flex-shrink: 0;
     }
 
     .status-badge.connected {
-      color: var(--info);
-      border-color: rgba(56, 189, 248, 0.4);
+      color: var(--info-fg);
+      border-color: var(--info-border);
       background: var(--info-bg);
     }
     .status-badge.connected .status-dot {
-      background: var(--info);
+      background: var(--accent);
     }
 
     .status-badge.config {
-      color: var(--success);
-      border-color: rgba(34, 197, 94, 0.4);
-      background: var(--success-bg);
+      color: var(--ok-fg);
+      border-color: var(--ok-border);
+      background: var(--ok-bg);
     }
     .status-badge.config .status-dot {
-      background: var(--success);
-      box-shadow: 0 0 8px var(--success);
+      background: var(--ok-fg);
     }
 
     .status-badge.error {
-      color: var(--danger);
-      border-color: rgba(239, 68, 68, 0.4);
-      background: var(--danger-bg);
+      color: var(--err-fg);
+      border-color: var(--err-border);
+      background: var(--err-bg);
     }
     .status-badge.error .status-dot {
-      background: var(--danger);
+      background: var(--err-fg);
     }
 
     .alert {
-      padding: 14px 18px;
-      border-radius: var(--radius);
+      padding: 10px 14px;
       border: 1px solid var(--border);
-      font-size: 0.92rem;
+      border-radius: var(--radius);
+      font-size: 13px;
+      background: var(--panel);
     }
 
     .alert-danger {
-      background: var(--danger-bg);
-      border-color: rgba(239, 68, 68, 0.45);
-      color: #fecaca;
+      background: var(--err-bg);
+      border-color: var(--err-border);
+      color: var(--err-fg);
     }
 
     .alert-warn {
       background: var(--warn-bg);
-      border-color: rgba(245, 158, 11, 0.45);
-      color: #fde68a;
+      border-color: var(--warn-border);
+      color: var(--warn-fg);
     }
 
     .alert-success {
-      background: var(--success-bg);
-      border-color: rgba(34, 197, 94, 0.45);
-      color: #bbf7d0;
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-fg);
     }
 
     .alert-info {
       background: var(--info-bg);
-      border-color: rgba(56, 189, 248, 0.45);
-      color: #bae6fd;
+      border-color: var(--info-border);
+      color: var(--info-fg);
     }
 
     .hidden {
       display: none !important;
     }
 
-    .card {
-      background: var(--bg-elevated);
+    .device-meta {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .mode-selector {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .mode-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 9px 11px;
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 20px 22px;
+      background: var(--panel-sub);
+      cursor: pointer;
     }
 
-    .card h2 {
-      margin: 0 0 16px;
-      font-size: 1.05rem;
+    .mode-option:has(input:checked) {
+      border-color: var(--accent);
+      background: var(--info-bg);
+    }
+
+    .mode-option input {
+      margin: 2px 0 0;
+      accent-color: var(--accent);
+    }
+
+    .mode-title {
       font-weight: 600;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      font-size: 13px;
+      color: var(--text);
     }
 
-    .section-subtitle {
-      margin: 0 0 14px;
-      font-size: 0.875rem;
+    .mode-desc {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    fieldset {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin: 0 0 12px;
+      background: var(--panel);
+    }
+
+    fieldset legend {
+      padding: 0 6px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
       color: var(--text-muted);
     }
 
     .grid-2 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
     }
 
     .field {
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      margin-bottom: 14px;
+      gap: 4px;
+      margin-bottom: 10px;
     }
 
     .field:last-child {
@@ -212,19 +297,19 @@
     }
 
     label {
-      font-size: 0.88rem;
+      font-size: 13px;
       font-weight: 600;
       color: var(--text);
     }
 
     .byte-counter {
       font-family: var(--mono);
-      font-size: 0.78rem;
+      font-size: 11px;
       color: var(--text-muted);
     }
 
     .byte-counter.invalid {
-      color: var(--danger);
+      color: var(--err-fg);
       font-weight: 700;
     }
 
@@ -232,31 +317,38 @@
     input[type="password"],
     select {
       width: 100%;
-      padding: 10px 12px;
-      background: var(--bg-input);
+      height: 34px;
+      padding: 6px 9px;
+      background: var(--panel);
       border: 1px solid var(--border);
-      border-radius: 8px;
+      border-radius: var(--radius);
       color: var(--text);
-      font-size: 0.94rem;
-      font-family: inherit;
-      transition: border-color 0.15s ease;
+      font-size: 13px;
+      font-family: var(--sans);
+      transition: border-color 100ms linear;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      font-family: var(--mono);
     }
 
     input:focus,
     select:focus {
       outline: none;
-      border-color: var(--border-focus);
+      border-color: var(--accent);
     }
 
     input:disabled,
     select:disabled {
-      opacity: 0.55;
+      background: var(--panel-sub);
+      color: var(--text-muted);
       cursor: not-allowed;
     }
 
     .input-with-btn {
       display: flex;
-      gap: 8px;
+      gap: 6px;
     }
 
     .input-with-btn input {
@@ -265,127 +357,87 @@
     }
 
     .hint {
-      font-size: 0.8rem;
+      font-size: 12px;
       color: var(--text-muted);
     }
 
     .hint.saved {
-      color: #86efac;
-    }
-
-    .mode-selector {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-      margin-bottom: 18px;
-    }
-
-    .mode-option {
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      padding: 12px 14px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--bg-input);
-      cursor: pointer;
-      transition: border-color 0.15s ease, background 0.15s ease;
-    }
-
-    .mode-option:has(input:checked) {
-      border-color: var(--border-focus);
-      background: rgba(56, 189, 248, 0.08);
-    }
-
-    .mode-option input {
-      margin-top: 3px;
-      accent-color: var(--accent-hover);
-    }
-
-    .mode-title {
-      font-weight: 600;
-      font-size: 0.92rem;
-    }
-
-    .mode-desc {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-
-    fieldset {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 16px;
-      margin: 0 0 16px;
-    }
-
-    fieldset legend {
-      padding: 0 8px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      color: var(--info);
+      color: var(--ok-fg);
     }
 
     details.ap-details {
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px 16px;
-      background: rgba(11, 18, 32, 0.45);
-      margin-bottom: 18px;
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      background: var(--panel-sub);
+      margin-bottom: 14px;
     }
 
     details.ap-details summary {
       cursor: pointer;
       font-weight: 600;
-      font-size: 0.92rem;
+      font-size: 13px;
       color: var(--text);
       user-select: none;
     }
 
     details.ap-details[open] summary {
-      margin-bottom: 14px;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
     }
 
     .checkbox-row {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      margin-bottom: 14px;
+      gap: 7px;
+      margin-bottom: 10px;
       cursor: pointer;
-      font-size: 0.9rem;
+      font-size: 13px;
       font-weight: 600;
     }
 
     .checkbox-row input {
-      width: 16px;
-      height: 16px;
-      accent-color: var(--accent-hover);
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      accent-color: var(--accent);
     }
 
     .actions {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
-      padding-top: 6px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .actions-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
     }
 
     button {
       appearance: none;
-      border: 1px solid var(--border);
-      background: #273449;
+      height: 34px;
+      padding: 0 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--panel);
       color: var(--text);
-      padding: 9px 15px;
-      border-radius: 8px;
-      font-size: 0.9rem;
+      font-size: 13px;
       font-weight: 600;
-      font-family: inherit;
+      font-family: var(--sans);
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      transition: background-color 100ms linear, border-color 100ms linear;
     }
 
     button:hover:not(:disabled) {
-      background: #334155;
-      border-color: #475569;
+      background: var(--panel-sub);
+      border-color: #6b7280;
     }
 
     button:disabled {
@@ -396,7 +448,7 @@
     button.primary {
       background: var(--accent);
       border-color: var(--accent);
-      color: #fff;
+      color: #ffffff;
     }
 
     button.primary:hover:not(:disabled) {
@@ -404,248 +456,238 @@
       border-color: var(--accent-hover);
     }
 
-    button.success {
-      background: #15803d;
-      border-color: #16a34a;
-      color: #fff;
-    }
-
-    button.success:hover:not(:disabled) {
-      background: #16a34a;
-      border-color: #22c55e;
-    }
-
     button.danger {
-      background: rgba(239, 68, 68, 0.16);
-      border-color: rgba(239, 68, 68, 0.5);
-      color: #fecaca;
+      background: var(--panel);
+      border-color: var(--err-border);
+      color: var(--err-fg);
     }
 
     button.danger:hover:not(:disabled) {
-      background: rgba(239, 68, 68, 0.28);
+      background: var(--err-bg);
+      border-color: var(--err-fg);
     }
 
     button.small {
-      padding: 6px 11px;
-      font-size: 0.82rem;
+      height: 28px;
+      padding: 0 10px;
+      font-size: 12px;
     }
 
-    .log-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 10px;
-    }
-
-    .log-header h2 {
-      margin: 0;
+    .input-with-btn button.small {
+      height: 34px;
     }
 
     .log-console {
-      height: 290px;
+      height: 240px;
       overflow-y: auto;
-      background: #070c17;
+      background: var(--panel-sub);
       border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
+      border-radius: var(--radius);
+      padding: 8px 10px;
       font-family: var(--mono);
-      font-size: 0.81rem;
+      font-size: 12px;
       line-height: 1.45;
     }
 
     .log-entry {
       display: flex;
       gap: 8px;
-      padding: 2px 0;
+      padding: 1px 0;
       word-break: break-word;
       white-space: pre-wrap;
     }
 
     .log-ts {
-      color: #64748b;
+      color: #6b7280;
       flex-shrink: 0;
     }
 
     .log-tag {
       font-weight: 700;
       flex-shrink: 0;
-      min-width: 48px;
+      min-width: 40px;
     }
 
-    .log-tag.tx { color: #38bdf8; }
-    .log-tag.rx { color: #4ade80; }
-    .log-tag.dev { color: #cbd5e1; }
-    .log-tag.info { color: #93c5fd; }
-    .log-tag.err { color: #f87171; }
-    .log-tag.warn { color: #fbbf24; }
+    .log-tag.tx { color: var(--accent); }
+    .log-tag.rx { color: var(--ok-fg); }
+    .log-tag.dev { color: #4b5563; }
+    .log-tag.info { color: var(--info-fg); }
+    .log-tag.err { color: var(--err-fg); }
+    .log-tag.warn { color: var(--warn-fg); }
 
     .log-msg {
-      color: #e2e8f0;
+      color: var(--text);
     }
 
     .log-entry.err .log-msg {
-      color: #fecaca;
+      color: var(--err-fg);
     }
 
     .log-entry.dev .log-msg {
-      color: #94a3b8;
+      color: #4b5563;
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <header class="topbar">
+    <header class="panel topbar">
       <div class="brand">
-        <h1>YALC — Konfigurator Wi-Fi</h1>
-        <p>Konfiguracja Raspberry Pi Pico W przez USB (WebSerial, 115200 bps)</p>
+        <h1>YALC Wi-Fi Configuration</h1>
+        <span class="brand-meta">Pico W · USB CDC · 115200 bps</span>
       </div>
       <div class="connection-controls">
         <span id="statusBadge" class="status-badge">
           <span class="status-dot"></span>
-          <span id="statusText">Rozłączony</span>
+          <span id="statusText">Disconnected</span>
         </span>
-        <button id="btnConnect" class="primary" type="button">Połącz z Pico W</button>
+        <button id="btnConnect" class="primary" type="button">Connect</button>
         <button id="btnPing" type="button" disabled>Ping</button>
-        <button id="btnDisconnect" class="danger" type="button" disabled>Rozłącz</button>
+        <button id="btnDisconnect" class="danger" type="button" disabled>Disconnect</button>
       </div>
     </header>
 
     <div id="unsupportedBanner" class="alert alert-danger hidden" role="alert">
-      <strong>Przeglądarka nie obsługuje WebSerial API.</strong>
-      Użyj przeglądarki opartej na Chromium (Google Chrome lub Microsoft Edge) i otwórz stronę przez
-      <code>HTTPS</code>, <code>localhost</code> albo lokalny plik <code>file://</code>.
+      <strong>WebSerial API unavailable.</strong>
+      Use a Chromium browser (Chrome or Edge) over <code>HTTPS</code>, <code>localhost</code>, or <code>file://</code>.
     </div>
 
     <div id="feedbackBanner" class="alert hidden" role="status"></div>
 
-    <section class="card" aria-labelledby="configHeading">
-      <h2 id="configHeading">
-        <span>Konfiguracja sieci Wi-Fi</span>
-        <span id="deviceInfo" class="hint"></span>
-      </h2>
+    <section class="panel" aria-labelledby="configHeading">
+      <div class="panel-header">
+        <h2 id="configHeading">Network</h2>
+        <span id="deviceInfo" class="device-meta"></span>
+      </div>
 
-      <form id="wifiForm" novalidate>
-        <div class="mode-selector" role="radiogroup" aria-label="Tryb pracy Wi-Fi">
-          <label class="mode-option">
-            <input type="radio" name="wifi_mode" value="sta" checked />
-            <span>
-              <span class="mode-title">Klient Wi-Fi (STA)</span><br />
-              <span class="mode-desc">Pico W łączy się z istniejącą siecią Wi-Fi.</span>
-            </span>
-          </label>
-          <label class="mode-option">
-            <input type="radio" name="wifi_mode" value="ap" />
-            <span>
-              <span class="mode-title">Punkt dostępowy (AP)</span><br />
-              <span class="mode-desc">Pico W tworzy własną sieć Wi-Fi.</span>
-            </span>
-          </label>
-        </div>
-
-        <fieldset>
-          <legend>Ustawienia klienta Wi-Fi (STA)</legend>
-
-          <div class="grid-2">
-            <div class="field">
-              <div class="field-header">
-                <label for="staSsid">SSID sieci (STA)</label>
-                <span id="staSsidCounter" class="byte-counter">0 / 32 B</span>
-              </div>
-              <input id="staSsid" type="text" autocomplete="off" placeholder="Nazwa sieci Wi-Fi" />
-              <span class="hint">Wymagane dla trybu STA (1–32 bajty UTF-8).</span>
-            </div>
-
-            <div class="field">
-              <div class="field-header">
-                <label for="staAuth">Zabezpieczenie (STA)</label>
-              </div>
-              <select id="staAuth">
-                <option value="none">none (Otwarta)</option>
-                <option value="wpa">wpa</option>
-                <option value="wpa2" selected>wpa2</option>
-                <option value="wpa2_mixed">wpa2_mixed</option>
-                <option value="wpa3">wpa3</option>
-                <option value="wpa3_wpa2">wpa3_wpa2</option>
-              </select>
-            </div>
+      <div class="panel-body">
+        <form id="wifiForm" novalidate>
+          <div class="mode-selector" role="radiogroup" aria-label="Wi-Fi Operating Mode">
+            <label class="mode-option">
+              <input type="radio" name="wifi_mode" value="sta" checked />
+              <span>
+                <span class="mode-title">STA (Client)</span>
+                <span class="mode-desc">Join an existing wireless network.</span>
+              </span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="wifi_mode" value="ap" />
+              <span>
+                <span class="mode-title">AP (Access Point)</span>
+                <span class="mode-desc">Host a standalone wireless network.</span>
+              </span>
+            </label>
           </div>
 
-          <div class="field">
-            <div class="field-header">
-              <label for="staPasswd">Hasło sieci (STA)</label>
-              <span id="staPasswdCounter" class="byte-counter">0 / 64 B</span>
-            </div>
-            <div class="input-with-btn">
-              <input id="staPasswd" type="password" autocomplete="new-password" placeholder="Wpisz nowe hasło" />
-              <button id="toggleStaPasswd" type="button" class="small">Pokaż</button>
-            </div>
-            <span id="staPasswdStatus" class="hint">Status hasła na urządzeniu nieznany (połącz się, aby odczytać).</span>
-          </div>
-        </fieldset>
+          <fieldset>
+            <legend>STA Settings</legend>
 
-        <details id="apDetails" class="ap-details">
-          <summary>Opcjonalna konfiguracja punktu dostępowego (AP)</summary>
-
-          <label class="checkbox-row">
-            <input id="includeAp" type="checkbox" />
-            <span>Zapisz również ustawienia AP</span>
-          </label>
-
-          <div class="grid-2">
-            <div class="field">
-              <div class="field-header">
-                <label for="apSsid">SSID punktu dostępowego (AP)</label>
-                <span id="apSsidCounter" class="byte-counter">0 / 32 B</span>
+            <div class="grid-2">
+              <div class="field">
+                <div class="field-header">
+                  <label for="staSsid">SSID</label>
+                  <span id="staSsidCounter" class="byte-counter">0 / 32 B</span>
+                </div>
+                <input id="staSsid" type="text" autocomplete="off" placeholder="Network SSID" />
+                <span class="hint">1–32 UTF-8 bytes (required for STA mode).</span>
               </div>
-              <input id="apSsid" type="text" autocomplete="off" placeholder="np. YALC-Setup" disabled />
-              <span class="hint">1–32 bajty UTF-8.</span>
+
+              <div class="field">
+                <div class="field-header">
+                  <label for="staAuth">Security</label>
+                </div>
+                <select id="staAuth">
+                  <option value="none">none (Open)</option>
+                  <option value="wpa">wpa</option>
+                  <option value="wpa2" selected>wpa2</option>
+                  <option value="wpa2_mixed">wpa2_mixed</option>
+                  <option value="wpa3">wpa3</option>
+                  <option value="wpa3_wpa2">wpa3_wpa2</option>
+                </select>
+              </div>
             </div>
 
             <div class="field">
               <div class="field-header">
-                <label for="apAuth">Zabezpieczenie (AP)</label>
+                <label for="staPasswd">Passphrase</label>
+                <span id="staPasswdCounter" class="byte-counter">0 / 64 B</span>
               </div>
-              <select id="apAuth" disabled>
-                <option value="none">none (Otwarta)</option>
-                <option value="wpa">wpa</option>
-                <option value="wpa2">wpa2</option>
-                <option value="wpa2_mixed" selected>wpa2_mixed</option>
-                <option value="wpa3">wpa3</option>
-                <option value="wpa3_wpa2">wpa3_wpa2</option>
-              </select>
+              <div class="input-with-btn">
+                <input id="staPasswd" type="password" autocomplete="new-password" placeholder="Enter passphrase" />
+                <button id="toggleStaPasswd" type="button" class="small">Show</button>
+              </div>
+              <span id="staPasswdStatus" class="hint">Connect to read device credential state.</span>
+            </div>
+          </fieldset>
+
+          <details id="apDetails" class="ap-details">
+            <summary>AP Settings (Optional)</summary>
+
+            <label class="checkbox-row">
+              <input id="includeAp" type="checkbox" />
+              <span>Update AP configuration on save</span>
+            </label>
+
+            <div class="grid-2">
+              <div class="field">
+                <div class="field-header">
+                  <label for="apSsid">AP SSID</label>
+                  <span id="apSsidCounter" class="byte-counter">0 / 32 B</span>
+                </div>
+                <input id="apSsid" type="text" autocomplete="off" placeholder="YALC" disabled />
+                <span class="hint">1–32 UTF-8 bytes.</span>
+              </div>
+
+              <div class="field">
+                <div class="field-header">
+                  <label for="apAuth">AP Security</label>
+                </div>
+                <select id="apAuth" disabled>
+                  <option value="none">none (Open)</option>
+                  <option value="wpa">wpa</option>
+                  <option value="wpa2">wpa2</option>
+                  <option value="wpa2_mixed" selected>wpa2_mixed</option>
+                  <option value="wpa3">wpa3</option>
+                  <option value="wpa3_wpa2">wpa3_wpa2</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-header">
+                <label for="apPasswd">AP Passphrase</label>
+                <span id="apPasswdCounter" class="byte-counter">0 / 64 B</span>
+              </div>
+              <div class="input-with-btn">
+                <input id="apPasswd" type="password" autocomplete="new-password" placeholder="8–64 UTF-8 bytes" disabled />
+                <button id="toggleApPasswd" type="button" class="small" disabled>Show</button>
+              </div>
+              <span id="apPasswdStatus" class="hint">Encrypted AP requires 8–64 UTF-8 bytes.</span>
+            </div>
+          </details>
+
+          <div class="actions">
+            <div class="actions-group">
+              <button id="btnGetWifi" type="button" disabled>Reload</button>
+              <button id="btnSave" class="primary" type="submit" disabled>Save</button>
+              <button id="btnTestWifi" type="button" disabled>Test Connection</button>
+              <button id="btnSaveReboot" type="button" disabled>Save &amp; Reboot</button>
+            </div>
+            <div class="actions-group">
+              <button id="btnReboot" class="danger" type="button" disabled>Reboot</button>
             </div>
           </div>
-
-          <div class="field">
-            <div class="field-header">
-              <label for="apPasswd">Hasło punktu dostępowego (AP)</label>
-              <span id="apPasswdCounter" class="byte-counter">0 / 64 B</span>
-            </div>
-            <div class="input-with-btn">
-              <input id="apPasswd" type="password" autocomplete="new-password" placeholder="8–64 bajty UTF-8" disabled />
-              <button id="toggleApPasswd" type="button" class="small" disabled>Pokaż</button>
-            </div>
-            <span id="apPasswdStatus" class="hint">Dla sieci szyfrowanych AP wymagane jest 8–64 bajtów UTF-8.</span>
-          </div>
-        </details>
-
-        <div class="actions">
-          <button id="btnGetWifi" type="button" disabled>Odczytaj konfigurację</button>
-          <button id="btnSave" class="primary" type="submit" disabled>Zapisz</button>
-          <button id="btnTestWifi" type="button" disabled>Testuj połączenie Wi-Fi</button>
-          <button id="btnSaveReboot" class="success" type="button" disabled>Zapisz i zrestartuj</button>
-          <button id="btnReboot" class="danger" type="button" disabled>Restartuj Pico W</button>
-        </div>
-      </form>
+        </form>
+      </div>
     </section>
 
-    <section class="card" aria-labelledby="logHeading">
-      <div class="log-header">
-        <h2 id="logHeading">Konsola logów</h2>
-        <button id="btnClearLogs" type="button" class="small">Wyczyść logi</button>
+    <section class="panel" aria-labelledby="logHeading">
+      <div class="panel-header">
+        <h2 id="logHeading">Serial Console</h2>
+        <button id="btnClearLogs" type="button" class="small">Clear</button>
       </div>
-      <div id="logConsole" class="log-console" aria-live="polite"></div>
+      <div class="panel-body">
+        <div id="logConsole" class="log-console" aria-live="polite"></div>
+      </div>
     </section>
   </div>
 
@@ -747,7 +789,6 @@
         row.append(ts, tag, msg);
         els.logConsole.appendChild(row);
 
-        // Trim very old lines to keep DOM responsive
         while (els.logConsole.childElementCount > 1000) {
           els.logConsole.removeChild(els.logConsole.firstElementChild);
         }
@@ -815,24 +856,24 @@
 
       function updatePasswordHints() {
         if (els.staAuth.value === 'none') {
-          els.staPasswdStatus.textContent = 'Zabezpieczenie „none” nie wymaga hasła.';
+          els.staPasswdStatus.textContent = 'Open network — no passphrase required.';
           els.staPasswdStatus.className = 'hint';
         } else if (state.staHasPasswd) {
-          els.staPasswdStatus.textContent = 'Hasło jest już zapisane na urządzeniu. Pozostaw puste, aby zachować obecne.';
+          els.staPasswdStatus.textContent = 'Stored on device. Leave blank to keep existing.';
           els.staPasswdStatus.className = 'hint saved';
         } else {
-          els.staPasswdStatus.textContent = 'Brak zapisanego hasła na urządzeniu.';
+          els.staPasswdStatus.textContent = 'No passphrase stored on device.';
           els.staPasswdStatus.className = 'hint';
         }
 
         if (els.apAuth.value === 'none') {
-          els.apPasswdStatus.textContent = 'Zabezpieczenie „none” nie wymaga hasła.';
+          els.apPasswdStatus.textContent = 'Open network — no passphrase required.';
           els.apPasswdStatus.className = 'hint';
         } else if (state.apHasPasswd) {
-          els.apPasswdStatus.textContent = 'Hasło AP jest już zapisane na urządzeniu. Pozostaw puste, aby zachować obecne (nowe: 8–64 B).';
+          els.apPasswdStatus.textContent = 'Stored on device. Leave blank to keep existing (new: 8–64 B).';
           els.apPasswdStatus.className = 'hint saved';
         } else {
-          els.apPasswdStatus.textContent = 'Brak zapisanego hasła AP. Dla szyfrowanych wymagane 8–64 bajty UTF-8.';
+          els.apPasswdStatus.textContent = 'No passphrase stored. Encrypted AP requires 8–64 UTF-8 bytes.';
           els.apPasswdStatus.className = 'hint';
         }
       }
@@ -899,7 +940,7 @@
             }
             return;
           } catch (err) {
-            appendLog('warn', `Niepoprawny JSON z urządzenia: ${line} (${err.message})`);
+            appendLog('warn', `Invalid JSON frame: ${line} (${err.message})`);
             return;
           }
         }
@@ -951,16 +992,16 @@
           }
         } catch (err) {
           if (!state.isDisconnecting) {
-            appendLog('err', `Błąd odczytu strumienia USB: ${err.message}`);
+            appendLog('err', `Serial read error: ${err.message}`);
             if (state.port === port) {
               state.readLoopPromise = null;
-              void cleanupPort('Połączenie USB zostało przerwane.');
+              void cleanupPort('USB connection closed.');
             }
           }
         } finally {
           if (!state.isDisconnecting && state.port === port) {
             state.readLoopPromise = null;
-            void cleanupPort('Strumień odczytu USB został zakończony.');
+            void cleanupPort('Serial read stream ended.');
           }
         }
       }
@@ -968,7 +1009,7 @@
       async function sendCommand(payload, timeoutMs = COMMAND_TIMEOUT_MS) {
         const run = async () => {
           if (!state.port || !state.writer) {
-            throw new Error('Brak aktywnego połączenia z portem szeregowym.');
+            throw new Error('Serial port is not connected.');
           }
 
           const line = JSON.stringify(payload) + '\n';
@@ -983,7 +1024,7 @@
                 if (idx !== -1) {
                   state.pendingQueue.splice(idx, 1);
                 }
-                reject(new Error(`Timeout (${timeoutMs} ms) oczekiwania na odpowiedź dla komendy "${payload.cmd}".`));
+                reject(new Error(`Timeout (${timeoutMs} ms) waiting for "${payload.cmd}" response.`));
               }, timeoutMs)
             };
             state.pendingQueue.push(entry);
@@ -996,7 +1037,7 @@
             if (last) {
               clearTimeout(last.timerId);
             }
-            throw new Error(`Błąd zapisu do portu: ${writeErr.message}`);
+            throw new Error(`Serial write error: ${writeErr.message}`);
           }
 
           return await responsePromise;
@@ -1028,7 +1069,7 @@
         state.inConfigMode = false;
         state.isBusy = false;
 
-        rejectAllPending(reasonMessage || 'Port został rozłączony.');
+        rejectAllPending(reasonMessage || 'Serial port disconnected.');
 
         if (reader) {
           try {
@@ -1069,7 +1110,7 @@
 
         state.isDisconnecting = false;
         els.deviceInfo.textContent = '';
-        setConnectionStatus('', 'Rozłączony');
+        setConnectionStatus('', 'Disconnected');
         updateControlsState();
 
         if (reasonMessage) {
@@ -1081,22 +1122,22 @@
         const res = await sendCommand({ cmd: 'ping' });
         if (res.status === 'ok') {
           state.inConfigMode = res.mode === 'config';
-          const devName = res.device ? `Urządzenie: ${res.device}` : 'Urządzenie YALC';
-          const modeLabel = res.mode ? `tryb ${res.mode}` : 'połączono';
-          els.deviceInfo.textContent = `${devName} (${modeLabel})`;
-          setConnectionStatus(state.inConfigMode ? 'config' : 'connected', state.inConfigMode ? 'Tryb konfiguracji' : 'Połączony');
+          const devName = res.device || 'YALC';
+          const modeLabel = res.mode || 'connected';
+          els.deviceInfo.textContent = `dev=${devName} mode=${modeLabel}`;
+          setConnectionStatus(state.inConfigMode ? 'config' : 'connected', state.inConfigMode ? 'Config Mode' : 'Connected');
           return res;
         }
-        throw new Error(res.msg || 'Nieoczekiwana odpowiedź na ping.');
+        throw new Error(res.msg || 'Unexpected ping response.');
       }
 
       async function fetchWifiConfig() {
         const res = await sendCommand({ cmd: 'get_wifi' });
         if (res.status !== 'ok') {
-          throw new Error(res.msg || 'Nie udało się odczytać konfiguracji Wi-Fi.');
+          throw new Error(res.msg || 'Failed to read Wi-Fi configuration.');
         }
         applyWifiConfig(res);
-        showFeedback('info', 'Odczytano aktualną konfigurację Wi-Fi z Pico W.');
+        showFeedback('info', 'Configuration loaded from device.');
         return res;
       }
 
@@ -1108,16 +1149,16 @@
 
         const staSsidBytes = utf8ByteLength(staSsid);
         if (wifiMode === 'sta' && (staSsidBytes < 1 || staSsidBytes > 32)) {
-          return { error: 'SSID dla trybu STA musi mieć długość 1–32 bajty UTF-8.' };
+          return { error: 'STA SSID must be 1–32 UTF-8 bytes.' };
         }
         if (staSsidBytes > 32) {
-          return { error: 'SSID (STA) może mieć maksymalnie 32 bajty UTF-8.' };
+          return { error: 'STA SSID must not exceed 32 UTF-8 bytes.' };
         }
 
         const staPassMax = staAuth === 'wpa3' ? 128 : 64;
         const staPassBytes = utf8ByteLength(staPasswd);
         if (staPassBytes > staPassMax) {
-          return { error: `Hasło (STA) dla ${staAuth} może mieć maksymalnie ${staPassMax} bajtów UTF-8.` };
+          return { error: `STA passphrase for ${staAuth} must not exceed ${staPassMax} UTF-8 bytes.` };
         }
 
         const payload = {
@@ -1137,7 +1178,7 @@
             payload.sta_passwd = '';
           }
         } else if (staPassBytes > 0) {
-          return { error: 'Podaj SSID sieci (STA), aby zapisać nowe hasło STA.' };
+          return { error: 'Enter STA SSID to store an STA passphrase.' };
         }
 
         if (els.includeAp.checked) {
@@ -1147,7 +1188,7 @@
 
           const apSsidBytes = utf8ByteLength(apSsid);
           if (apSsidBytes < 1 || apSsidBytes > 32) {
-            return { error: 'SSID punktu dostępowego (AP) musi mieć długość 1–32 bajty UTF-8.' };
+            return { error: 'AP SSID must be 1–32 UTF-8 bytes.' };
           }
 
           payload.ap_ssid = apSsid;
@@ -1159,11 +1200,11 @@
             const apPassBytes = utf8ByteLength(apPasswd);
             if (apPassBytes > 0) {
               if (apPassBytes < 8 || apPassBytes > 64) {
-                return { error: 'Hasło punktu dostępowego (AP) dla sieci szyfrowanej musi mieć 8–64 bajty UTF-8.' };
+                return { error: 'Encrypted AP passphrase must be 8–64 UTF-8 bytes.' };
               }
               payload.ap_passwd = apPasswd;
             } else if (!state.apHasPasswd) {
-              return { error: 'Podaj hasło punktu dostępowego (8–64 bajty UTF-8) lub wybierz zabezpieczenie „none”.' };
+              return { error: 'Enter AP passphrase (8–64 UTF-8 bytes) or select "none".' };
             }
           }
         }
@@ -1175,7 +1216,7 @@
         const built = buildSetWifiPayload();
         if (built.error) {
           showFeedback('danger', built.error);
-          appendLog('err', `Walidacja formularza: ${built.error}`);
+          appendLog('err', `Validation error: ${built.error}`);
           return false;
         }
 
@@ -1192,13 +1233,13 @@
           updatePasswordHints();
           updateByteCounters();
           state.staDirty = false;
-          showFeedback('success', `Konfiguracja zapisana (${res.msg || 'saved'}). Możesz teraz kliknąć „Testuj połączenie Wi-Fi” lub „Zapisz i zrestartuj”.`);
+          showFeedback('success', `Configuration saved (${res.msg || 'saved'}).`);
           return true;
         }
 
-        const errMsg = res.msg || 'Urządzenie zwróciło błąd zapisu konfiguracji.';
-        showFeedback('danger', `Błąd zapisu: ${errMsg}`);
-        appendLog('err', `Błąd set_wifi: ${errMsg}`);
+        const errMsg = res.msg || 'Device rejected configuration.';
+        showFeedback('danger', `Save failed: ${errMsg}`);
+        appendLog('err', `set_wifi failed: ${errMsg}`);
         return false;
       }
 
@@ -1210,8 +1251,8 @@
           }
         }
 
-        showFeedback('info', 'Łączenie Pico W z zapisaną siecią Wi-Fi (oczekiwanie na DHCP, maks. 15 s)…');
-        appendLog('info', 'Rozpoczęto test połączenia Wi-Fi (STA)…');
+        showFeedback('info', 'Connecting to STA network (waiting for DHCP, max 15 s)...');
+        appendLog('info', 'Starting STA connection test...');
 
         const res = await sendCommand(
           { cmd: 'test_wifi', timeout_ms: WIFI_TEST_TIMEOUT_MS },
@@ -1221,27 +1262,27 @@
         if (res.status === 'ok') {
           const ssid = res.ssid || els.staSsid.value.trim() || '-';
           const ip = res.ip || '-';
-          showFeedback('success', `Połączono z siecią "${ssid}" (IP: ${ip}). Pico W pozostaje połączone — możesz teraz kliknąć „Restartuj Pico W”, aby przejść do normalnej pracy.`);
-          appendLog('info', `Test Wi-Fi OK: SSID="${ssid}", IP=${ip} (połączenie utrzymane).`);
+          showFeedback('success', `Connected to "${ssid}" (IP: ${ip}). Link active; click Reboot to resume normal operation.`);
+          appendLog('info', `Wi-Fi test OK: ssid="${ssid}" ip=${ip} (link kept active)`);
           return true;
         }
 
-        const errMsg = res.msg || 'Nie udało się połączyć z siecią Wi-Fi.';
-        showFeedback('danger', `Test Wi-Fi nieudany: ${errMsg}`);
-        appendLog('err', `Test Wi-Fi nieudany: ${errMsg}`);
+        const errMsg = res.msg || 'Wi-Fi connection failed.';
+        showFeedback('danger', `Connection test failed: ${errMsg}`);
+        appendLog('err', `Wi-Fi test failed: ${errMsg}`);
         return false;
       }
 
       async function rebootDevice() {
         const res = await sendCommand({ cmd: 'reboot' });
         if (res.status === 'ok') {
-          showFeedback('info', `Pico W uruchamia się ponownie (${res.msg || 'rebooting'}). Port USB zostanie rozłączony.`);
-          appendLog('info', 'Pico W restartuje się — oczekiwane rozłączenie USB.');
+          showFeedback('info', `Rebooting device (${res.msg || 'rebooting'}). USB port will disconnect.`);
+          appendLog('info', 'Reboot command acknowledged — expecting USB disconnect.');
           return true;
         }
-        const errMsg = res.msg || 'Nie udało się zrestartować urządzenia.';
-        showFeedback('danger', `Błąd restartu: ${errMsg}`);
-        appendLog('err', `Błąd reboot: ${errMsg}`);
+        const errMsg = res.msg || 'Failed to reboot device.';
+        showFeedback('danger', `Reboot failed: ${errMsg}`);
+        appendLog('err', `reboot failed: ${errMsg}`);
         return false;
       }
 
@@ -1274,10 +1315,10 @@
           selectedPort = await navigator.serial.requestPort();
         } catch (err) {
           if (err.name === 'NotFoundError') {
-            appendLog('info', 'Anulowano wybór portu szeregowego.');
+            appendLog('info', 'Port selection cancelled.');
             return;
           }
-          const msg = `Nie można wybrać portu (${err.name}): ${err.message}`;
+          const msg = `Port selection error (${err.name}): ${err.message}`;
           showFeedback('danger', msg);
           appendLog('err', msg);
           return;
@@ -1295,23 +1336,23 @@
           state.writer = selectedPort.writable.getWriter();
           state.readLoopPromise = startReadLoop(selectedPort);
 
-          setConnectionStatus('connected', 'Połączony');
-          appendLog('info', `Połączono z portem (${BAUD_RATE} bps, DTR=true).`);
+          setConnectionStatus('connected', 'Connected');
+          appendLog('info', `Port open (${BAUD_RATE} bps, DTR=1, RTS=1).`);
 
           try {
             await pingDevice();
             await fetchWifiConfig();
           } catch (handshakeErr) {
-            setConnectionStatus('connected', 'Połączony (brak handshake)');
-            showFeedback('warn', `Połączono z portem, ale urządzenie nie odpowiedziało na ping/get_wifi: ${handshakeErr.message}`);
-            appendLog('warn', `Handshake nieudany: ${handshakeErr.message}`);
+            setConnectionStatus('connected', 'Connected (no handshake)');
+            showFeedback('warn', `Port open, handshake failed: ${handshakeErr.message}`);
+            appendLog('warn', `Handshake failed: ${handshakeErr.message}`);
           }
         } catch (err) {
-          let friendly = `Nie udało się otworzyć portu: ${err.message}`;
+          let friendly = `Failed to open port: ${err.message}`;
           if (err.name === 'SecurityError') {
-            friendly = 'Brak uprawnień do portu szeregowego (SecurityError).';
+            friendly = 'Serial port permission denied (SecurityError).';
           } else if (err.name === 'NetworkError' || err.name === 'InvalidStateError') {
-            friendly = `Port jest zajęty przez inny program lub niedostępny (${err.message}).`;
+            friendly = `Port busy or unavailable (${err.message}).`;
           }
           showFeedback('danger', friendly);
           appendLog('err', friendly);
@@ -1325,7 +1366,7 @@
           } catch (_) {
             // Ignore cleanup failure
           }
-          setConnectionStatus('error', 'Błąd połączenia');
+          setConnectionStatus('error', 'Connection Error');
         } finally {
           state.isBusy = false;
           updateControlsState();
@@ -1336,14 +1377,14 @@
       els.btnConnect.addEventListener('click', connectPort);
 
       els.btnDisconnect.addEventListener('click', async () => {
-        await cleanupPort('Rozłączono przez użytkownika.');
-        showFeedback('info', 'Rozłączono z Pico W.');
+        await cleanupPort('Disconnected by user.');
+        showFeedback('info', 'Disconnected.');
       });
 
       els.btnPing.addEventListener('click', () =>
         withBusy(async () => {
           const res = await pingDevice();
-          showFeedback('success', `Ping OK (mode: ${res.mode || '-'}, device: ${res.device || '-'}).`);
+          showFeedback('success', `Ping OK (mode=${res.mode || '-'}, device=${res.device || '-'}).`);
         })
       );
 
@@ -1389,7 +1430,7 @@
         buttonEl.addEventListener('click', () => {
           const show = inputEl.type === 'password';
           inputEl.type = show ? 'text' : 'password';
-          buttonEl.textContent = show ? 'Ukryj' : 'Pokaż';
+          buttonEl.textContent = show ? 'Hide' : 'Show';
         });
       }
 
@@ -1428,14 +1469,14 @@
       if ('serial' in navigator) {
         navigator.serial.addEventListener('disconnect', (event) => {
           if (state.port && event.target === state.port) {
-            cleanupPort('Urządzenie USB zostało odłączone (zdarzenie disconnect).');
+            cleanupPort('USB device disconnected.');
           }
         });
-        appendLog('info', 'Gotowy. Kliknij „Połącz z Pico W”, aby rozpocząć.');
+        appendLog('info', 'Ready. Select Connect to open serial port.');
       } else {
         els.unsupportedBanner.classList.remove('hidden');
-        setConnectionStatus('error', 'Brak WebSerial');
-        appendLog('err', 'WebSerial API niedostępne w tej przeglądarce.');
+        setConnectionStatus('error', 'No WebSerial');
+        appendLog('err', 'WebSerial API unavailable in this browser.');
       }
 
       updatePasswordHints();
