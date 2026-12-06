@@ -7,6 +7,13 @@ on:
   pull_request:
     branches: [ "**" ]
 
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     name: Build Firmware (Docker)
@@ -45,12 +52,15 @@ jobs:
       - name: Verify build outputs
         run: |
           ls -la build/
-          if [ -f "build/RpiPicoW_YALC.uf2" ]; then
-            echo "UF2 file found successfully."
-          else
-            echo "Error: UF2 file not found in build root!"
-            exit 1
-          fi
+          for ext in uf2 elf bin; do
+            file="build/RpiPicoW_YALC.${ext}"
+            if [ -f "$file" ]; then
+              echo "Found $file"
+            else
+              echo "Error: $file not found in build root!"
+              exit 1
+            fi
+          done
 
       - name: Upload firmware artifacts
         uses: actions/upload-artifact@v4
@@ -59,5 +69,34 @@ jobs:
           path: |
             build/RpiPicoW_YALC.uf2
             build/RpiPicoW_YALC.elf
+            build/RpiPicoW_YALC.bin
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Publish latest GitHub Release (YALC2)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/YALC2'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git tag -f latest "${{ github.sha }}"
+          git push -f origin latest
+
+          NOTES="Automated Raspberry Pi Pico W firmware build from branch \`YALC2\` (commit \`${{ github.sha }}\`)."
+          FILES=(
+            "build/RpiPicoW_YALC.uf2"
+            "build/RpiPicoW_YALC.elf"
+            "build/RpiPicoW_YALC.bin"
+          )
+
+          if gh release view latest >/dev/null 2>&1; then
+            gh release edit latest \
+              --title "Latest Build (YALC2)" \
+              --notes "$NOTES" \
+              --latest
+            gh release upload latest "${FILES[@]}" --clobber
+          else
+            gh release create latest "${FILES[@]}" \
+              --title "Latest Build (YALC2)" \
+              --notes "$NOTES" \
+              --latest
+          fi
