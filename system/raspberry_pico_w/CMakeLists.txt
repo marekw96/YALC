@@ -67,6 +67,7 @@ list(APPEND "RPI_PICO_W_SRC" "discover/Discover.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/InputManager.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/MqttManager.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/Application.cpp")
+list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/WebSerialConfig.cpp")
 
 add_executable(RpiPicoW_YALC ${YALC_PROTOCOL_SRC}  ${RPI_PICO_W_SRC})
 add_dependencies(RpiPicoW_YALC generate_animation_headers generate_static_headers)

@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>YALC — Wi-Fi Configuration</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --panel: #ffffff;
+      --panel-sub: #f9fafb;
+      --border: #d1d5db;
+      --border-strong: #9ca3af;
+      --text: #111827;
+      --text-muted: #4b5563;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --ok-fg: #15803d;
+      --ok-bg: #f0fdf4;
+      --ok-border: #86efac;
+      --warn-fg: #b45309;
+      --warn-bg: #fffbeb;
+      --warn-border: #fcd34d;
+      --err-fg: #b91c1c;
+      --err-bg: #fef2f2;
+      --err-border: #fca5a5;
+      --info-fg: #1e40af;
+      --info-bg: #eff6ff;
+      --info-border: #93c5fd;
+      --radius: 3px;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    code,
+    .mono {
+      font-family: var(--mono);
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      display: grid;
+      gap: 12px;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 16px;
+      padding: 10px 14px;
+      background: var(--panel-sub);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .panel-header h2 {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text);
+    }
+
+    .panel-body {
+      padding: 14px;
+    }
+
+    header.topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-meta {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .connection-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 9px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel-sub);
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      background: #9ca3af;
+      flex-shrink: 0;
+    }
+
+    .status-badge.connected {
+      color: var(--info-fg);
+      border-color: var(--info-border);
+      background: var(--info-bg);
+    }
+    .status-badge.connected .status-dot {
+      background: var(--accent);
+    }
+
+    .status-badge.config {
+      color: var(--ok-fg);
+      border-color: var(--ok-border);
+      background: var(--ok-bg);
+    }
+    .status-badge.config .status-dot {
+      background: var(--ok-fg);
+    }
+
+    .status-badge.error {
+      color: var(--err-fg);
+      border-color: var(--err-border);
+      background: var(--err-bg);
+    }
+    .status-badge.error .status-dot {
+      background: var(--err-fg);
+    }
+
+    .alert {
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-size: 13px;
+      background: var(--panel);
+    }
+
+    .alert-danger {
+      background: var(--err-bg);
+      border-color: var(--err-border);
+      color: var(--err-fg);
+    }
+
+    .alert-warn {
+      background: var(--warn-bg);
+      border-color: var(--warn-border);
+      color: var(--warn-fg);
+    }
+
+    .alert-success {
+      background: var(--ok-bg);
+      border-color: var(--ok-border);
+      color: var(--ok-fg);
+    }
+
+    .alert-info {
+      background: var(--info-bg);
+      border-color: var(--info-border);
+      color: var(--info-fg);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .device-meta {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .mode-selector {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .mode-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel-sub);
+      cursor: pointer;
+    }
+
+    .mode-option:has(input:checked) {
+      border-color: var(--accent);
+      background: var(--info-bg);
+    }
+
+    .mode-option input {
+      margin: 2px 0 0;
+      accent-color: var(--accent);
+    }
+
+    .mode-title {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    .mode-desc {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    fieldset {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin: 0 0 12px;
+      background: var(--panel);
+    }
+
+    fieldset legend {
+      padding: 0 6px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    .field-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .byte-counter {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .byte-counter.invalid {
+      color: var(--err-fg);
+      font-weight: 700;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    select {
+      width: 100%;
+      height: 34px;
+      padding: 6px 9px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: 13px;
+      font-family: var(--sans);
+      transition: border-color 100ms linear;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      font-family: var(--mono);
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    input:disabled,
+    select:disabled {
+      background: var(--panel-sub);
+      color: var(--text-muted);
+      cursor: not-allowed;
+    }
+
+    .input-with-btn {
+      display: flex;
+      gap: 6px;
+    }
+
+    .input-with-btn input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .hint.saved {
+      color: var(--ok-fg);
+    }
+
+    details.ap-details {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      background: var(--panel-sub);
+      margin-bottom: 14px;
+    }
+
+    details.ap-details summary {
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text);
+      user-select: none;
+    }
+
+    details.ap-details[open] summary {
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .checkbox-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .checkbox-row input {
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      accent-color: var(--accent);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .actions-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      appearance: none;
+      height: 34px;
+      padding: 0 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      font-family: var(--sans);
+      cursor: pointer;
+      transition: background-color 100ms linear, border-color 100ms linear;
+    }
+
+    button:hover:not(:disabled) {
+      background: var(--panel-sub);
+      border-color: #6b7280;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.danger {
+      background: var(--panel);
+      border-color: var(--err-border);
+      color: var(--err-fg);
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: var(--err-bg);
+      border-color: var(--err-fg);
+    }
+
+    button.small {
+      height: 28px;
+      padding: 0 10px;
+      font-size: 12px;
+    }
+
+    .input-with-btn button.small {
+      height: 34px;
+    }
+
+    .log-console {
+      height: 240px;
+      overflow-y: auto;
+      background: var(--panel-sub);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .log-entry {
+      display: flex;
+      gap: 8px;
+      padding: 1px 0;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .log-ts {
+      color: #6b7280;
+      flex-shrink: 0;
+    }
+
+    .log-tag {
+      font-weight: 700;
+      flex-shrink: 0;
+      min-width: 40px;
+    }
+
+    .log-tag.tx { color: var(--accent); }
+    .log-tag.rx { color: var(--ok-fg); }
+    .log-tag.dev { color: #4b5563; }
+    .log-tag.info { color: var(--info-fg); }
+    .log-tag.err { color: var(--err-fg); }
+    .log-tag.warn { color: var(--warn-fg); }
+
+    .log-msg {
+      color: var(--text);
+    }
+
+    .log-entry.err .log-msg {
+      color: var(--err-fg);
+    }
+
+    .log-entry.dev .log-msg {
+      color: #4b5563;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="panel topbar">
+      <div class="brand">
+        <h1>YALC Wi-Fi Configuration</h1>
+        <span class="brand-meta">Pico W · USB CDC · 115200 bps</span>
+      </div>
+      <div class="connection-controls">
+        <span id="statusBadge" class="status-badge">
+          <span class="status-dot"></span>
+          <span id="statusText">Disconnected</span>
+        </span>
+        <button id="btnConnect" class="primary" type="button">Connect</button>
+        <button id="btnPing" type="button" disabled>Ping</button>
+        <button id="btnDisconnect" class="danger" type="button" disabled>Disconnect</button>
+      </div>
+    </header>
+
+    <div id="unsupportedBanner" class="alert alert-danger hidden" role="alert">
+      <strong>WebSerial API unavailable.</strong>
+      Use a Chromium browser (Chrome or Edge) over <code>HTTPS</code>, <code>localhost</code>, or <code>file://</code>.
+    </div>
+
+    <div id="feedbackBanner" class="alert hidden" role="status"></div>
+
+    <section class="panel" aria-labelledby="configHeading">
+      <div class="panel-header">
+        <h2 id="configHeading">Network</h2>
+        <span id="deviceInfo" class="device-meta"></span>
+      </div>
+
+      <div class="panel-body">
+        <form id="wifiForm" novalidate>
+          <div class="mode-selector" role="radiogroup" aria-label="Wi-Fi Operating Mode">
+            <label class="mode-option">
+              <input type="radio" name="wifi_mode" value="sta" checked />
+              <span>
+                <span class="mode-title">STA (Client)</span>
+                <span class="mode-desc">Join an existing wireless network.</span>
+              </span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="wifi_mode" value="ap" />
+              <span>
+                <span class="mode-title">AP (Access Point)</span>
+                <span class="mode-desc">Host a standalone wireless network.</span>
+              </span>
+            </label>
+          </div>
+
+          <fieldset>
+            <legend>STA Settings</legend>
+
+            <div class="grid-2">
+              <div class="field">
+                <div class="field-header">
+                  <label for="staSsid">SSID</label>
+                  <span id="staSsidCounter" class="byte-counter">0 / 32 B</span>
+                </div>
+                <input id="staSsid" type="text" autocomplete="off" placeholder="Network SSID" />
+                <span class="hint">1–32 UTF-8 bytes (required for STA mode).</span>
+              </div>
+
+              <div class="field">
+                <div class="field-header">
+                  <label for="staAuth">Security</label>
+                </div>
+                <select id="staAuth">
+                  <option value="none">none (Open)</option>
+                  <option value="wpa">wpa</option>
+                  <option value="wpa2" selected>wpa2</option>
+                  <option value="wpa2_mixed">wpa2_mixed</option>
+                  <option value="wpa3">wpa3</option>
+                  <option value="wpa3_wpa2">wpa3_wpa2</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-header">
+                <label for="staPasswd">Passphrase</label>
+                <span id="staPasswdCounter" class="byte-counter">0 / 64 B</span>
+              </div>
+              <div class="input-with-btn">
+                <input id="staPasswd" type="password" autocomplete="new-password" placeholder="Enter passphrase" />
+                <button id="toggleStaPasswd" type="button" class="small">Show</button>
+              </div>
+              <span id="staPasswdStatus" class="hint">Connect to read device credential state.</span>
+            </div>
+          </fieldset>
+
+          <details id="apDetails" class="ap-details">
+            <summary>AP Settings (Optional)</summary>
+
+            <label class="checkbox-row">
+              <input id="includeAp" type="checkbox" />
+              <span>Update AP configuration on save</span>
+            </label>
+
+            <div class="grid-2">
+              <div class="field">
+                <div class="field-header">
+                  <label for="apSsid">AP SSID</label>
+                  <span id="apSsidCounter" class="byte-counter">0 / 32 B</span>
+                </div>
+                <input id="apSsid" type="text" autocomplete="off" placeholder="YALC" disabled />
+                <span class="hint">1–32 UTF-8 bytes.</span>
+              </div>
+
+              <div class="field">
+                <div class="field-header">
+                  <label for="apAuth">AP Security</label>
+                </div>
+                <select id="apAuth" disabled>
+                  <option value="none">none (Open)</option>
+                  <option value="wpa">wpa</option>
+                  <option value="wpa2">wpa2</option>
+                  <option value="wpa2_mixed" selected>wpa2_mixed</option>
+                  <option value="wpa3">wpa3</option>
+                  <option value="wpa3_wpa2">wpa3_wpa2</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <div class="field-header">
+                <label for="apPasswd">AP Passphrase</label>
+                <span id="apPasswdCounter" class="byte-counter">0 / 64 B</span>
+              </div>
+              <div class="input-with-btn">
+                <input id="apPasswd" type="password" autocomplete="new-password" placeholder="8–64 UTF-8 bytes" disabled />
+                <button id="toggleApPasswd" type="button" class="small" disabled>Show</button>
+              </div>
+              <span id="apPasswdStatus" class="hint">Encrypted AP requires 8–64 UTF-8 bytes.</span>
+            </div>
+          </details>
+
+          <div class="actions">
+            <div class="actions-group">
+              <button id="btnGetWifi" type="button" disabled>Reload</button>
+              <button id="btnSave" class="primary" type="submit" disabled>Save</button>
+              <button id="btnTestWifi" type="button" disabled>Test Connection</button>
+              <button id="btnSaveReboot" type="button" disabled>Save &amp; Reboot</button>
+            </div>
+            <div class="actions-group">
+              <button id="btnReboot" class="danger" type="button" disabled>Reboot</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="logHeading">
+      <div class="panel-header">
+        <h2 id="logHeading">Serial Console</h2>
+        <button id="btnClearLogs" type="button" class="small">Clear</button>
+      </div>
+      <div class="panel-body">
+        <div id="logConsole" class="log-console" aria-live="polite"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const BAUD_RATE = 115200;
+      const COMMAND_TIMEOUT_MS = 4000;
+      const WIFI_TEST_TIMEOUT_MS = 15000;
+      const textEncoder = new TextEncoder();
+
+      const els = {
+        statusBadge: document.getElementById('statusBadge'),
+        statusText: document.getElementById('statusText'),
+        deviceInfo: document.getElementById('deviceInfo'),
+        unsupportedBanner: document.getElementById('unsupportedBanner'),
+        feedbackBanner: document.getElementById('feedbackBanner'),
+        btnConnect: document.getElementById('btnConnect'),
+        btnPing: document.getElementById('btnPing'),
+        btnDisconnect: document.getElementById('btnDisconnect'),
+        btnGetWifi: document.getElementById('btnGetWifi'),
+        btnSave: document.getElementById('btnSave'),
+        btnTestWifi: document.getElementById('btnTestWifi'),
+        btnSaveReboot: document.getElementById('btnSaveReboot'),
+        btnReboot: document.getElementById('btnReboot'),
+        btnClearLogs: document.getElementById('btnClearLogs'),
+        wifiForm: document.getElementById('wifiForm'),
+        wifiModeRadios: Array.from(document.querySelectorAll('input[name="wifi_mode"]')),
+        staSsid: document.getElementById('staSsid'),
+        staSsidCounter: document.getElementById('staSsidCounter'),
+        staAuth: document.getElementById('staAuth'),
+        staPasswd: document.getElementById('staPasswd'),
+        staPasswdCounter: document.getElementById('staPasswdCounter'),
+        staPasswdStatus: document.getElementById('staPasswdStatus'),
+        toggleStaPasswd: document.getElementById('toggleStaPasswd'),
+        apDetails: document.getElementById('apDetails'),
+        includeAp: document.getElementById('includeAp'),
+        apSsid: document.getElementById('apSsid'),
+        apSsidCounter: document.getElementById('apSsidCounter'),
+        apAuth: document.getElementById('apAuth'),
+        apPasswd: document.getElementById('apPasswd'),
+        apPasswdCounter: document.getElementById('apPasswdCounter'),
+        apPasswdStatus: document.getElementById('apPasswdStatus'),
+        toggleApPasswd: document.getElementById('toggleApPasswd'),
+        logConsole: document.getElementById('logConsole')
+      };
+
+      const state = {
+        port: null,
+        reader: null,
+        writer: null,
+        readLoopPromise: null,
+        isDisconnecting: false,
+        isBusy: false,
+        inConfigMode: false,
+        staHasPasswd: false,
+        apHasPasswd: false,
+        staDirty: false,
+        pendingQueue: [],
+        commandChain: Promise.resolve()
+      };
+
+      function utf8ByteLength(str) {
+        return textEncoder.encode(str).length;
+      }
+
+      function formatTimestamp() {
+        const now = new Date();
+        const pad = (n, len = 2) => String(n).padStart(len, '0');
+        return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}.${pad(now.getMilliseconds(), 3)}`;
+      }
+
+      function appendLog(type, message) {
+        const labels = {
+          tx: 'TX',
+          rx: 'RX',
+          dev: 'DEV',
+          info: 'INFO',
+          warn: 'WARN',
+          err: 'ERR'
+        };
+
+        const row = document.createElement('div');
+        row.className = `log-entry ${type}`;
+
+        const ts = document.createElement('span');
+        ts.className = 'log-ts';
+        ts.textContent = `[${formatTimestamp()}]`;
+
+        const tag = document.createElement('span');
+        tag.className = `log-tag ${type}`;
+        tag.textContent = labels[type] || 'LOG';
+
+        const msg = document.createElement('span');
+        msg.className = 'log-msg';
+        msg.textContent = message;
+
+        row.append(ts, tag, msg);
+        els.logConsole.appendChild(row);
+
+        while (els.logConsole.childElementCount > 1000) {
+          els.logConsole.removeChild(els.logConsole.firstElementChild);
+        }
+        els.logConsole.scrollTop = els.logConsole.scrollHeight;
+      }
+
+      function showFeedback(kind, message) {
+        if (!message) {
+          els.feedbackBanner.className = 'alert hidden';
+          els.feedbackBanner.textContent = '';
+          return;
+        }
+        els.feedbackBanner.className = `alert alert-${kind}`;
+        els.feedbackBanner.textContent = message;
+      }
+
+      function setConnectionStatus(mode, text) {
+        els.statusBadge.className = 'status-badge' + (mode ? ` ${mode}` : '');
+        els.statusText.textContent = text;
+      }
+
+      function updateControlsState() {
+        const serialSupported = 'serial' in navigator;
+        const connected = Boolean(state.port);
+        const busy = state.isBusy;
+
+        els.btnConnect.disabled = !serialSupported || connected || busy;
+        els.btnDisconnect.disabled = !connected;
+        els.btnPing.disabled = !connected || busy;
+        els.btnGetWifi.disabled = !connected || busy;
+        els.btnSave.disabled = !connected || busy;
+        els.btnTestWifi.disabled = !connected || busy;
+        els.btnSaveReboot.disabled = !connected || busy;
+        els.btnReboot.disabled = !connected || busy;
+
+        const apEnabled = els.includeAp.checked;
+        els.apSsid.disabled = !apEnabled;
+        els.apAuth.disabled = !apEnabled;
+        els.apPasswd.disabled = !apEnabled || els.apAuth.value === 'none';
+        els.toggleApPasswd.disabled = !apEnabled || els.apAuth.value === 'none';
+
+        els.staPasswd.disabled = els.staAuth.value === 'none';
+        els.toggleStaPasswd.disabled = els.staAuth.value === 'none';
+      }
+
+      function updateByteCounters() {
+        const staSsidBytes = utf8ByteLength(els.staSsid.value);
+        els.staSsidCounter.textContent = `${staSsidBytes} / 32 B`;
+        els.staSsidCounter.classList.toggle('invalid', staSsidBytes > 32);
+
+        const staPassMax = els.staAuth.value === 'wpa3' ? 128 : 64;
+        const staPassBytes = utf8ByteLength(els.staPasswd.value);
+        els.staPasswdCounter.textContent = `${staPassBytes} / ${staPassMax} B`;
+        els.staPasswdCounter.classList.toggle('invalid', staPassBytes > staPassMax);
+
+        const apSsidBytes = utf8ByteLength(els.apSsid.value);
+        els.apSsidCounter.textContent = `${apSsidBytes} / 32 B`;
+        els.apSsidCounter.classList.toggle('invalid', apSsidBytes > 32);
+
+        const apPassBytes = utf8ByteLength(els.apPasswd.value);
+        els.apPasswdCounter.textContent = `${apPassBytes} / 64 B`;
+        const apPassTooShort = els.includeAp.checked && els.apAuth.value !== 'none' && apPassBytes > 0 && apPassBytes < 8;
+        els.apPasswdCounter.classList.toggle('invalid', apPassBytes > 64 || apPassTooShort);
+      }
+
+      function updatePasswordHints() {
+        if (els.staAuth.value === 'none') {
+          els.staPasswdStatus.textContent = 'Open network — no passphrase required.';
+          els.staPasswdStatus.className = 'hint';
+        } else if (state.staHasPasswd) {
+          els.staPasswdStatus.textContent = 'Stored on device. Leave blank to keep existing.';
+          els.staPasswdStatus.className = 'hint saved';
+        } else {
+          els.staPasswdStatus.textContent = 'No passphrase stored on device.';
+          els.staPasswdStatus.className = 'hint';
+        }
+
+        if (els.apAuth.value === 'none') {
+          els.apPasswdStatus.textContent = 'Open network — no passphrase required.';
+          els.apPasswdStatus.className = 'hint';
+        } else if (state.apHasPasswd) {
+          els.apPasswdStatus.textContent = 'Stored on device. Leave blank to keep existing (new: 8–64 B).';
+          els.apPasswdStatus.className = 'hint saved';
+        } else {
+          els.apPasswdStatus.textContent = 'No passphrase stored. Encrypted AP requires 8–64 UTF-8 bytes.';
+          els.apPasswdStatus.className = 'hint';
+        }
+      }
+
+      function setWifiModeValue(mode) {
+        const target = mode === 'ap' ? 'ap' : 'sta';
+        for (const radio of els.wifiModeRadios) {
+          radio.checked = radio.value === target;
+        }
+      }
+
+      function getWifiModeValue() {
+        const checked = els.wifiModeRadios.find((r) => r.checked);
+        return checked ? checked.value : 'sta';
+      }
+
+      function setSelectValue(selectEl, value, fallback) {
+        const hasOption = Array.from(selectEl.options).some((opt) => opt.value === value);
+        selectEl.value = hasOption ? value : fallback;
+      }
+
+      function applyWifiConfig(cfg) {
+        setWifiModeValue(cfg.wifi_mode);
+        els.staSsid.value = typeof cfg.sta_ssid === 'string' ? cfg.sta_ssid : '';
+        setSelectValue(els.staAuth, cfg.sta_auth, 'wpa2');
+        els.staPasswd.value = '';
+        state.staHasPasswd = Boolean(cfg.sta_has_passwd);
+
+        els.apSsid.value = typeof cfg.ap_ssid === 'string' ? cfg.ap_ssid : '';
+        setSelectValue(els.apAuth, cfg.ap_auth, 'wpa2_mixed');
+        els.apPasswd.value = '';
+        state.apHasPasswd = Boolean(cfg.ap_has_passwd);
+        state.staDirty = false;
+
+        updatePasswordHints();
+        updateByteCounters();
+        updateControlsState();
+      }
+
+      function rejectAllPending(reason) {
+        while (state.pendingQueue.length > 0) {
+          const item = state.pendingQueue.shift();
+          clearTimeout(item.timerId);
+          item.reject(new Error(reason));
+        }
+      }
+
+      function handleIncomingLine(rawLine) {
+        const line = rawLine.replace(/\r/g, '');
+        if (!line.trim()) {
+          return;
+        }
+
+        const trimmedStart = line.trimStart();
+        if (trimmedStart.startsWith('{')) {
+          try {
+            const parsed = JSON.parse(line);
+            appendLog('rx', line);
+
+            if (state.pendingQueue.length > 0) {
+              const pending = state.pendingQueue.shift();
+              clearTimeout(pending.timerId);
+              pending.resolve(parsed);
+            }
+            return;
+          } catch (err) {
+            appendLog('warn', `Invalid JSON frame: ${line} (${err.message})`);
+            return;
+          }
+        }
+
+        appendLog('dev', line);
+      }
+
+      async function startReadLoop(port) {
+        const decoder = new TextDecoder('utf-8');
+        let buffer = '';
+
+        try {
+          while (port.readable && !state.isDisconnecting) {
+            const reader = port.readable.getReader();
+            state.reader = reader;
+
+            try {
+              while (true) {
+                const { value, done } = await reader.read();
+                if (done) {
+                  break;
+                }
+                if (value) {
+                  buffer += decoder.decode(value, { stream: true });
+                  let newlineIndex;
+                  while ((newlineIndex = buffer.indexOf('\n')) !== -1) {
+                    const line = buffer.slice(0, newlineIndex);
+                    buffer = buffer.slice(newlineIndex + 1);
+                    handleIncomingLine(line);
+                  }
+                }
+              }
+            } finally {
+              try {
+                reader.releaseLock();
+              } catch (_) {
+                // Ignore lock release errors during disconnect
+              }
+              if (state.reader === reader) {
+                state.reader = null;
+              }
+            }
+            break;
+          }
+
+          buffer += decoder.decode();
+          if (buffer.trim()) {
+            handleIncomingLine(buffer);
+          }
+        } catch (err) {
+          if (!state.isDisconnecting) {
+            appendLog('err', `Serial read error: ${err.message}`);
+            if (state.port === port) {
+              state.readLoopPromise = null;
+              void cleanupPort('USB connection closed.');
+            }
+          }
+        } finally {
+          if (!state.isDisconnecting && state.port === port) {
+            state.readLoopPromise = null;
+            void cleanupPort('Serial read stream ended.');
+          }
+        }
+      }
+
+      async function sendCommand(payload, timeoutMs = COMMAND_TIMEOUT_MS) {
+        const run = async () => {
+          if (!state.port || !state.writer) {
+            throw new Error('Serial port is not connected.');
+          }
+
+          const line = JSON.stringify(payload) + '\n';
+          appendLog('tx', line.trimEnd());
+
+          const responsePromise = new Promise((resolve, reject) => {
+            const entry = {
+              resolve,
+              reject,
+              timerId: setTimeout(() => {
+                const idx = state.pendingQueue.indexOf(entry);
+                if (idx !== -1) {
+                  state.pendingQueue.splice(idx, 1);
+                }
+                reject(new Error(`Timeout (${timeoutMs} ms) waiting for "${payload.cmd}" response.`));
+              }, timeoutMs)
+            };
+            state.pendingQueue.push(entry);
+          });
+
+          try {
+            await state.writer.write(textEncoder.encode(line));
+          } catch (writeErr) {
+            const last = state.pendingQueue.pop();
+            if (last) {
+              clearTimeout(last.timerId);
+            }
+            throw new Error(`Serial write error: ${writeErr.message}`);
+          }
+
+          return await responsePromise;
+        };
+
+        const chained = state.commandChain.then(run, run);
+        state.commandChain = chained.catch(() => {});
+        return chained;
+      }
+
+      async function cleanupPort(reasonMessage = null) {
+        if (!state.port && !state.reader && !state.writer) {
+          return;
+        }
+        if (state.isDisconnecting) {
+          return;
+        }
+
+        state.isDisconnecting = true;
+        const port = state.port;
+        const reader = state.reader;
+        const writer = state.writer;
+        const readLoopPromise = state.readLoopPromise;
+
+        state.port = null;
+        state.reader = null;
+        state.writer = null;
+        state.readLoopPromise = null;
+        state.inConfigMode = false;
+        state.isBusy = false;
+
+        rejectAllPending(reasonMessage || 'Serial port disconnected.');
+
+        if (reader) {
+          try {
+            await reader.cancel();
+          } catch (_) {
+            // Port might already be disconnected
+          }
+        }
+
+        if (readLoopPromise) {
+          try {
+            await readLoopPromise;
+          } catch (_) {
+            // Ignore errors from aborted read loop
+          }
+        }
+
+        if (writer) {
+          try {
+            await writer.close();
+          } catch (_) {
+            // Ignore close error if device already reset
+          }
+          try {
+            writer.releaseLock();
+          } catch (_) {
+            // Ignore
+          }
+        }
+
+        if (port) {
+          try {
+            await port.close();
+          } catch (_) {
+            // Ignore if port already closed by OS
+          }
+        }
+
+        state.isDisconnecting = false;
+        els.deviceInfo.textContent = '';
+        setConnectionStatus('', 'Disconnected');
+        updateControlsState();
+
+        if (reasonMessage) {
+          appendLog('info', reasonMessage);
+        }
+      }
+
+      async function pingDevice() {
+        const res = await sendCommand({ cmd: 'ping' });
+        if (res.status === 'ok') {
+          state.inConfigMode = res.mode === 'config';
+          const devName = res.device || 'YALC';
+          const modeLabel = res.mode || 'connected';
+          els.deviceInfo.textContent = `dev=${devName} mode=${modeLabel}`;
+          setConnectionStatus(state.inConfigMode ? 'config' : 'connected', state.inConfigMode ? 'Config Mode' : 'Connected');
+          return res;
+        }
+        throw new Error(res.msg || 'Unexpected ping response.');
+      }
+
+      async function fetchWifiConfig() {
+        const res = await sendCommand({ cmd: 'get_wifi' });
+        if (res.status !== 'ok') {
+          throw new Error(res.msg || 'Failed to read Wi-Fi configuration.');
+        }
+        applyWifiConfig(res);
+        showFeedback('info', 'Configuration loaded from device.');
+        return res;
+      }
+
+      function buildSetWifiPayload() {
+        const wifiMode = getWifiModeValue();
+        const staSsid = els.staSsid.value;
+        const staAuth = els.staAuth.value;
+        const staPasswd = els.staPasswd.value;
+
+        const staSsidBytes = utf8ByteLength(staSsid);
+        if (wifiMode === 'sta' && (staSsidBytes < 1 || staSsidBytes > 32)) {
+          return { error: 'STA SSID must be 1–32 UTF-8 bytes.' };
+        }
+        if (staSsidBytes > 32) {
+          return { error: 'STA SSID must not exceed 32 UTF-8 bytes.' };
+        }
+
+        const staPassMax = staAuth === 'wpa3' ? 128 : 64;
+        const staPassBytes = utf8ByteLength(staPasswd);
+        if (staPassBytes > staPassMax) {
+          return { error: `STA passphrase for ${staAuth} must not exceed ${staPassMax} UTF-8 bytes.` };
+        }
+
+        const payload = {
+          cmd: 'set_wifi',
+          wifi_mode: wifiMode
+        };
+
+        if (staSsidBytes > 0 || wifiMode === 'sta') {
+          payload.sta_ssid = staSsid;
+          payload.sta_auth = staAuth;
+
+          if (staAuth === 'none') {
+            payload.sta_passwd = '';
+          } else if (staPassBytes > 0) {
+            payload.sta_passwd = staPasswd;
+          } else if (!state.staHasPasswd) {
+            payload.sta_passwd = '';
+          }
+        } else if (staPassBytes > 0) {
+          return { error: 'Enter STA SSID to store an STA passphrase.' };
+        }
+
+        if (els.includeAp.checked) {
+          const apSsid = els.apSsid.value;
+          const apAuth = els.apAuth.value;
+          const apPasswd = els.apPasswd.value;
+
+          const apSsidBytes = utf8ByteLength(apSsid);
+          if (apSsidBytes < 1 || apSsidBytes > 32) {
+            return { error: 'AP SSID must be 1–32 UTF-8 bytes.' };
+          }
+
+          payload.ap_ssid = apSsid;
+          payload.ap_auth = apAuth;
+
+          if (apAuth === 'none') {
+            payload.ap_passwd = '';
+          } else {
+            const apPassBytes = utf8ByteLength(apPasswd);
+            if (apPassBytes > 0) {
+              if (apPassBytes < 8 || apPassBytes > 64) {
+                return { error: 'Encrypted AP passphrase must be 8–64 UTF-8 bytes.' };
+              }
+              payload.ap_passwd = apPasswd;
+            } else if (!state.apHasPasswd) {
+              return { error: 'Enter AP passphrase (8–64 UTF-8 bytes) or select "none".' };
+            }
+          }
+        }
+
+        return { payload };
+      }
+
+      async function saveWifiConfig() {
+        const built = buildSetWifiPayload();
+        if (built.error) {
+          showFeedback('danger', built.error);
+          appendLog('err', `Validation error: ${built.error}`);
+          return false;
+        }
+
+        const res = await sendCommand(built.payload);
+        if (res.status === 'ok') {
+          if (Object.prototype.hasOwnProperty.call(built.payload, 'sta_passwd')) {
+            state.staHasPasswd = built.payload.sta_auth !== 'none' && built.payload.sta_passwd.length > 0;
+            els.staPasswd.value = '';
+          }
+          if (Object.prototype.hasOwnProperty.call(built.payload, 'ap_passwd')) {
+            state.apHasPasswd = built.payload.ap_auth !== 'none' && built.payload.ap_passwd.length > 0;
+            els.apPasswd.value = '';
+          }
+          updatePasswordHints();
+          updateByteCounters();
+          state.staDirty = false;
+          showFeedback('success', `Configuration saved (${res.msg || 'saved'}).`);
+          return true;
+        }
+
+        const errMsg = res.msg || 'Device rejected configuration.';
+        showFeedback('danger', `Save failed: ${errMsg}`);
+        appendLog('err', `set_wifi failed: ${errMsg}`);
+        return false;
+      }
+
+      async function testWifiConnection() {
+        if (state.staDirty) {
+          const saved = await saveWifiConfig();
+          if (!saved) {
+            return false;
+          }
+        }
+
+        showFeedback('info', 'Connecting to STA network (waiting for DHCP, max 15 s)...');
+        appendLog('info', 'Starting STA connection test...');
+
+        const res = await sendCommand(
+          { cmd: 'test_wifi', timeout_ms: WIFI_TEST_TIMEOUT_MS },
+          WIFI_TEST_TIMEOUT_MS + 3000
+        );
+
+        if (res.status === 'ok') {
+          const ssid = res.ssid || els.staSsid.value.trim() || '-';
+          const ip = res.ip || '-';
+          showFeedback('success', `Connected to "${ssid}" (IP: ${ip}). Link active; click Reboot to resume normal operation.`);
+          appendLog('info', `Wi-Fi test OK: ssid="${ssid}" ip=${ip} (link kept active)`);
+          return true;
+        }
+
+        const errMsg = res.msg || 'Wi-Fi connection failed.';
+        showFeedback('danger', `Connection test failed: ${errMsg}`);
+        appendLog('err', `Wi-Fi test failed: ${errMsg}`);
+        return false;
+      }
+
+      async function rebootDevice() {
+        const res = await sendCommand({ cmd: 'reboot' });
+        if (res.status === 'ok') {
+          showFeedback('info', `Rebooting device (${res.msg || 'rebooting'}). USB port will disconnect.`);
+          appendLog('info', 'Reboot command acknowledged — expecting USB disconnect.');
+          return true;
+        }
+        const errMsg = res.msg || 'Failed to reboot device.';
+        showFeedback('danger', `Reboot failed: ${errMsg}`);
+        appendLog('err', `reboot failed: ${errMsg}`);
+        return false;
+      }
+
+      async function withBusy(fn) {
+        if (state.isBusy) {
+          return;
+        }
+        state.isBusy = true;
+        updateControlsState();
+        try {
+          await fn();
+        } catch (err) {
+          showFeedback('danger', err.message);
+          appendLog('err', err.message);
+        } finally {
+          state.isBusy = false;
+          updateControlsState();
+        }
+      }
+
+      async function connectPort() {
+        if (!('serial' in navigator)) {
+          return;
+        }
+
+        showFeedback('', '');
+        let selectedPort = null;
+
+        try {
+          selectedPort = await navigator.serial.requestPort();
+        } catch (err) {
+          if (err.name === 'NotFoundError') {
+            appendLog('info', 'Port selection cancelled.');
+            return;
+          }
+          const msg = `Port selection error (${err.name}): ${err.message}`;
+          showFeedback('danger', msg);
+          appendLog('err', msg);
+          return;
+        }
+
+        state.isBusy = true;
+        updateControlsState();
+
+        try {
+          await selectedPort.open({ baudRate: BAUD_RATE });
+          await selectedPort.setSignals({ dataTerminalReady: true, requestToSend: true });
+          await new Promise((resolve) => setTimeout(resolve, 50));
+
+          state.port = selectedPort;
+          state.writer = selectedPort.writable.getWriter();
+          state.readLoopPromise = startReadLoop(selectedPort);
+
+          setConnectionStatus('connected', 'Connected');
+          appendLog('info', `Port open (${BAUD_RATE} bps, DTR=1, RTS=1).`);
+
+          try {
+            await pingDevice();
+            await fetchWifiConfig();
+          } catch (handshakeErr) {
+            setConnectionStatus('connected', 'Connected (no handshake)');
+            showFeedback('warn', `Port open, handshake failed: ${handshakeErr.message}`);
+            appendLog('warn', `Handshake failed: ${handshakeErr.message}`);
+          }
+        } catch (err) {
+          let friendly = `Failed to open port: ${err.message}`;
+          if (err.name === 'SecurityError') {
+            friendly = 'Serial port permission denied (SecurityError).';
+          } else if (err.name === 'NetworkError' || err.name === 'InvalidStateError') {
+            friendly = `Port busy or unavailable (${err.message}).`;
+          }
+          showFeedback('danger', friendly);
+          appendLog('err', friendly);
+
+          try {
+            if (state.port) {
+              await cleanupPort();
+            } else {
+              await selectedPort.close();
+            }
+          } catch (_) {
+            // Ignore cleanup failure
+          }
+          setConnectionStatus('error', 'Connection Error');
+        } finally {
+          state.isBusy = false;
+          updateControlsState();
+        }
+      }
+
+      // Event bindings
+      els.btnConnect.addEventListener('click', connectPort);
+
+      els.btnDisconnect.addEventListener('click', async () => {
+        await cleanupPort('Disconnected by user.');
+        showFeedback('info', 'Disconnected.');
+      });
+
+      els.btnPing.addEventListener('click', () =>
+        withBusy(async () => {
+          const res = await pingDevice();
+          showFeedback('success', `Ping OK (mode=${res.mode || '-'}, device=${res.device || '-'}).`);
+        })
+      );
+
+      els.btnGetWifi.addEventListener('click', () =>
+        withBusy(async () => {
+          await fetchWifiConfig();
+        })
+      );
+
+      els.wifiForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        withBusy(async () => {
+          await saveWifiConfig();
+        });
+      });
+
+      els.btnTestWifi.addEventListener('click', () =>
+        withBusy(async () => {
+          await testWifiConnection();
+        })
+      );
+
+      els.btnSaveReboot.addEventListener('click', () =>
+        withBusy(async () => {
+          const saved = await saveWifiConfig();
+          if (saved) {
+            await rebootDevice();
+          }
+        })
+      );
+
+      els.btnReboot.addEventListener('click', () =>
+        withBusy(async () => {
+          await rebootDevice();
+        })
+      );
+
+      els.btnClearLogs.addEventListener('click', () => {
+        els.logConsole.textContent = '';
+      });
+
+      function setupPasswordToggle(buttonEl, inputEl) {
+        buttonEl.addEventListener('click', () => {
+          const show = inputEl.type === 'password';
+          inputEl.type = show ? 'text' : 'password';
+          buttonEl.textContent = show ? 'Hide' : 'Show';
+        });
+      }
+
+      setupPasswordToggle(els.toggleStaPasswd, els.staPasswd);
+      setupPasswordToggle(els.toggleApPasswd, els.apPasswd);
+
+      els.staSsid.addEventListener('input', () => {
+        state.staDirty = true;
+        updateByteCounters();
+      });
+      els.staPasswd.addEventListener('input', () => {
+        state.staDirty = true;
+        updateByteCounters();
+      });
+      els.apSsid.addEventListener('input', updateByteCounters);
+      els.apPasswd.addEventListener('input', updateByteCounters);
+
+      els.staAuth.addEventListener('change', () => {
+        state.staDirty = true;
+        updatePasswordHints();
+        updateByteCounters();
+        updateControlsState();
+      });
+
+      els.apAuth.addEventListener('change', () => {
+        updatePasswordHints();
+        updateByteCounters();
+        updateControlsState();
+      });
+
+      els.includeAp.addEventListener('change', () => {
+        updateByteCounters();
+        updateControlsState();
+      });
+
+      if ('serial' in navigator) {
+        navigator.serial.addEventListener('disconnect', (event) => {
+          if (state.port && event.target === state.port) {
+            cleanupPort('USB device disconnected.');
+          }
+        });
+        appendLog('info', 'Ready. Select Connect to open serial port.');
+      } else {
+        els.unsupportedBanner.classList.remove('hidden');
+        setConnectionStatus('error', 'No WebSerial');
+        appendLog('err', 'WebSerial API unavailable in this browser.');
+      }
+
+      updatePasswordHints();
+      updateByteCounters();
+      updateControlsState();
+    })();
+  </script>
+</body>
+</html>

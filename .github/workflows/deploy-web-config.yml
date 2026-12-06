@@ -1,0 +1,61 @@
+name: Deploy Web Config (GitHub Pages)
+
+on:
+  push:
+    branches:
+      - YALC2
+    paths:
+      - "web_config/**"
+      - ".github/workflows/deploy-web-config.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Package web_config
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify web_config/index.html and JS syntax
+        run: |
+          test -f web_config/index.html
+          python3 - <<'EOF'
+          import re, subprocess, tempfile
+          html = open("web_config/index.html", encoding="utf-8").read()
+          m = re.search(r"<script>(.*)</script>", html, re.S)
+          assert m, "Missing <script> block in web_config/index.html"
+          with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+              f.write(m.group(1))
+              js_path = f.name
+          subprocess.run(["node", "--check", js_path], check=True)
+          EOF
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "web_config"
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

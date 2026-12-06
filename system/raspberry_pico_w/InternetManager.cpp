@@ -206,6 +206,18 @@ void InternetManager::storeAPData(const std::string &ssid, const std::string &pa
     app.storage->store("cfg/ap_auth", static_cast<uint32_t>(auth));
 }
 
+void InternetManager::disconnectSTAForTest()
+{
+    if(netif_default != nullptr) {
+        dhcp_release(netif_default);
+        dhcp_stop(netif_default);
+    }
+    cyw43_cb_tcpip_set_link_down(&cyw43_state, CYW43_ITF_STA);
+    cyw43_wifi_leave(&cyw43_state, CYW43_ITF_STA);
+    isDHCPStarted = false;
+    connectionStatus = ConnectionStatus::NOT_CONNECTED;
+}
+
 bool InternetManager::connectToSTA()
 {
     printf("[InternetManager]connectToSTA\n");
@@ -247,23 +259,30 @@ void InternetManager::deinit()
 }
 
 static int last_status = 0;
-void InternetManager::periodic()
+int InternetManager::pollSTALink()
 {
-    cyw43_arch_poll();
-    sys_check_timeouts();
-
     auto status = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
     if(last_status != status) {
         printf("Status changed from %s[%d] to %s[%d] \n", connection_status(last_status), last_status, connection_status(status), status);
         last_status = status;
     }
 
-    if(status == 1 && isDHCPStarted == false) {
+    if(status == CYW43_LINK_JOIN && isDHCPStarted == false) {
         startDHCP();
     }
-    if(status == 3 && connectionStatus != ConnectionStatus::CONNECTED){
+    if(status == CYW43_LINK_UP && connectionStatus != ConnectionStatus::CONNECTED){
         changedStatusToConnected();
     }
+
+    return status;
+}
+
+void InternetManager::periodic()
+{
+    cyw43_arch_poll();
+    sys_check_timeouts();
+
+    auto status = pollSTALink();
 
     if(connectionStatus != ConnectionStatus::CONNECTED){
         auto now = Time{}.current();
