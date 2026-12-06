@@ -211,7 +211,7 @@ int main() {
     sleep_ms(20);
     const bool configMode = gpio_get(CONFIG_MODE_GPIO);
 
-    if(true){//configMode) {
+    if(configMode) {
         Storage storage;
         initStorage(storage);
 
