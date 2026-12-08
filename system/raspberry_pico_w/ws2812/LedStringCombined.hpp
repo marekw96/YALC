@@ -42,7 +42,7 @@ public:
             a.setPixel(pixel, red, green, blue);
         }
         else if(pixel < a.ledsCount() + b.ledsCount()) {
-            b.setPixel(pixel, red, green, blue);
+            b.setPixel(pixel - a.ledsCount(), red, green, blue);
         }
     }
 

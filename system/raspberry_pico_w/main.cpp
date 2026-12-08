@@ -168,7 +168,7 @@ void core_with_non_rt_stuff() {
 
 void delayStartup() {
 
-    for(int i = 5; i >= 0; --i) {
+    for(int i = 2; i >= 0; --i) {
         sleep_ms(1000);
         printf("wait %d...\n", i);
     }
@@ -237,7 +237,7 @@ int main() {
         printf("Failed to init effectsManager but keep going... \n");
     }
 
-    application.effectsManager->selectEffect(0);//storage.read_uint32_t("cfg/eff_selected"));
+    application.effectsManager->selectEffect(storage.read_uint32_t("cfg/eff_selected"));
     core_with_non_rt_stuff();
 
     return 0;
