@@ -1,5 +1,36 @@
 #include "LedsConfiguration.hpp"
 
+namespace {
+
+struct ColorConfigMapping {
+    LedColorConfig config;
+    const char* name;
+    YALC::ColorOrder order;
+};
+
+constexpr std::array<ColorConfigMapping, 6> kColorConfigMappings{{
+    {LedColorConfig::RGB, "RGB", YALC::ColorOrder::RGB},
+    {LedColorConfig::RBG, "RBG", YALC::ColorOrder::RBG},
+    {LedColorConfig::GRB, "GRB", YALC::ColorOrder::GRB},
+    {LedColorConfig::GBR, "GBR", YALC::ColorOrder::GBR},
+    {LedColorConfig::BRG, "BRG", YALC::ColorOrder::BRG},
+    {LedColorConfig::BGR, "BGR", YALC::ColorOrder::BGR},
+}};
+
+void parsePinLine(const std::string& line, LedConfig& out)
+{
+    auto splitPoint = line.find(",");
+    if(splitPoint == std::string::npos){
+        out.length = std::stoi(line);
+    }
+    else{
+        out.length = std::stoi(line);
+        out.colorConfig = parseColorConfig(line.substr(splitPoint + 1), LedColorConfig::RGB);
+    }
+}
+
+} // namespace
+
 LedsConfiguration::LedsConfiguration(Application &app)
     :app(app), leds{{0, LedColorConfig::GRB}, {100, LedColorConfig::GRB}}
 {
@@ -11,48 +42,19 @@ bool LedsConfiguration::init()
 
     if(cfg.empty()) {
         storeConfig();
+        return true;
     }
-    {
-        printf("[LedsConfiguration]init: %s\n", cfg.c_str());
-        auto findNewLine = cfg.find("\n");
 
-        auto line0 = cfg.substr(0, findNewLine);
-        auto splitPoint = line0.find(",");
-        if(splitPoint == std::string::npos){
-            leds[0].length = std::stoi(line0);
-        }
-        else{
-            auto count = line0.substr(0, splitPoint);
-            auto config = line0.substr(splitPoint + 1);
-            leds[0].length = std::stoi(line0);
-            if(config == "GRB")
-                leds[0].colorConfig = LedColorConfig::GRB;
-            else if(config == "BGR")
-                leds[0].colorConfig = LedColorConfig::BGR;
-            else
-                leds[0].colorConfig = LedColorConfig::RGB;
-        }
+    printf("[LedsConfiguration]init: %s\n", cfg.c_str());
+    auto findNewLine = cfg.find("\n");
 
-        printf("[LedsConfiguration] 0 -> %d, %s\n", leds[0].length, to_char(leds[0].colorConfig));
+    parsePinLine(cfg.substr(0, findNewLine), leds[0]);
+    printf("[LedsConfiguration] 0 -> %d, %s\n", leds[0].length, to_char(leds[0].colorConfig));
 
-        auto line1 = cfg.substr(findNewLine + 1);
-        splitPoint = line1.find(",");
-        if(splitPoint == std::string::npos){
-            leds[1].length = std::stoi(line1);
-        }
-        else{
-            auto count = line1.substr(0, splitPoint);
-            auto config = line1.substr(splitPoint + 1);
-            leds[1].length = std::stoi(line1);
-            if(config == "GRB")
-                leds[1].colorConfig = LedColorConfig::GRB;
-            else if(config == "BGR")
-                leds[1].colorConfig = LedColorConfig::BGR;
-            else
-                leds[1].colorConfig = LedColorConfig::RGB;
-        }
-        printf("[LedsConfiguration] 1 -> %d, %s\n", leds[1].length, to_char(leds[1].colorConfig));
+    if(findNewLine != std::string::npos) {
+        parsePinLine(cfg.substr(findNewLine + 1), leds[1]);
     }
+    printf("[LedsConfiguration] 1 -> %d, %s\n", leds[1].length, to_char(leds[1].colorConfig));
 
     return true;
 }
@@ -96,28 +98,30 @@ void LedsConfiguration::storeConfig()
 
 const char * to_char(LedColorConfig val)
 {
-    switch(val){
-        case LedColorConfig::GRB:
-            return "GRB";
-        case LedColorConfig::RGB:
-            return "RGB";
-        case LedColorConfig::BGR:
-            return "BGR";
-        default:
-            return "?";
+    for(const auto& entry : kColorConfigMappings) {
+        if(entry.config == val) {
+            return entry.name;
+        }
     }
+    return "?";
 }
 
 YALC::ColorOrder to_colorOrder(LedColorConfig val)
 {
-    switch(val){
-        case LedColorConfig::GRB:
-            return YALC::ColorOrder::GRB;
-        case LedColorConfig::RGB:
-            return YALC::ColorOrder::RGB;
-        case LedColorConfig::BGR:
-            return YALC::ColorOrder::BGR;
-        default:
-            return YALC::ColorOrder::GRB;
+    for(const auto& entry : kColorConfigMappings) {
+        if(entry.config == val) {
+            return entry.order;
+        }
     }
+    return YALC::ColorOrder::GRB;
+}
+
+LedColorConfig parseColorConfig(const std::string& val, LedColorConfig fallback)
+{
+    for(const auto& entry : kColorConfigMappings) {
+        if(val == entry.name) {
+            return entry.config;
+        }
+    }
+    return fallback;
 }

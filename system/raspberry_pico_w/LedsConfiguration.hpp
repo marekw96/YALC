@@ -2,15 +2,30 @@
 
 #include "Application.hpp"
 #include "Common.hpp"
+#include <array>
+#include <string>
 
 enum class LedColorConfig {
     RGB,
+    RBG,
     GRB,
+    GBR,
+    BRG,
     BGR
+};
+
+inline constexpr std::array<LedColorConfig, 6> ALL_LED_COLOR_CONFIGS{
+    LedColorConfig::RGB,
+    LedColorConfig::RBG,
+    LedColorConfig::GRB,
+    LedColorConfig::GBR,
+    LedColorConfig::BRG,
+    LedColorConfig::BGR
 };
 
 const char* to_char(LedColorConfig val);
 YALC::ColorOrder to_colorOrder(LedColorConfig val);
+LedColorConfig parseColorConfig(const std::string& val, LedColorConfig fallback = LedColorConfig::RGB);
 
 struct LedConfig {
     uint32_t length;
