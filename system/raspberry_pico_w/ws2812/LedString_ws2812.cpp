@@ -53,9 +53,16 @@ void LedString_ws2812::setPixel(uint32_t pixel, uint8_t r, uint8_t g, uint8_t b)
     switch(colorConfig){
         case YALC::ColorOrder::RGB:
             return leds.setPixelColor(pixel, r, g, b);
+        case YALC::ColorOrder::RBG:
+            return leds.setPixelColor(pixel, r, b, g);
+        case YALC::ColorOrder::GRB:
+            return leds.setPixelColor(pixel, g, r, b);
+        case YALC::ColorOrder::GBR:
+            return leds.setPixelColor(pixel, g, b, r);
+        case YALC::ColorOrder::BRG:
+            return leds.setPixelColor(pixel, b, r, g);
         case YALC::ColorOrder::BGR:
             return leds.setPixelColor(pixel, b, g, r);
-        case YALC::ColorOrder::GRB:
         default:
             return leds.setPixelColor(pixel, g, r, b);
     }

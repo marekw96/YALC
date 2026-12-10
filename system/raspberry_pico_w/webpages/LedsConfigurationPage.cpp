@@ -16,13 +16,17 @@ Response LedsConfigurationPage::handle(const Request &request)
     Response response;
 
     auto printPin = [&](uint32_t id) {
+        const auto current = app.ledsConfiguration->getColorConfig(id);
         response.write("PIN ").write(std::to_string(id))
                 .write(" <input type=\"number\" name=\"pin").write(std::to_string(id)).write("\" value=\"").write(std::to_string(app.ledsConfiguration->getPixelsFor(id))).write("\" />")
-                .write("<select name=\"colorConfig").write(std::to_string(id)).write("\">")
-                .write("<option value=\"RGB\"").write(app.ledsConfiguration->getColorConfig(id) == LedColorConfig::RGB?"selected/":"").write(">RGB</option>")
-                .write("<option value=\"GRB\"").write(app.ledsConfiguration->getColorConfig(id) == LedColorConfig::GRB?"selected/":"").write(">GRB</option>")
-                .write("<option value=\"BGR\"").write(app.ledsConfiguration->getColorConfig(id) == LedColorConfig::BGR?"selected/":"").write(">BGR</option>")
-                .write("</select>")
+                .write("<select name=\"colorConfig").write(std::to_string(id)).write("\">");
+        for (const auto cc : ALL_LED_COLOR_CONFIGS) {
+            const char* name = to_char(cc);
+            response.write("<option value=\"").write(name).write("\"")
+                    .write(current == cc ? " selected" : "")
+                    .write(">").write(name).write("</option>");
+        }
+        response.write("</select>")
                 .write("<br />");
     };
 
@@ -73,25 +77,8 @@ void LedsConfigurationPage::handleChaningPixelsNumber(const Request &request, Re
     app.ledsConfiguration->setPixelsFor(0, pin0value);
     app.ledsConfiguration->setPixelsFor(1, pin1value);
 
-    if(cc0->value == "RGB"){
-        app.ledsConfiguration->setColorConfigFor(0, LedColorConfig::RGB);
-    }
-    else if(cc0->value == "BGR"){
-        app.ledsConfiguration->setColorConfigFor(0, LedColorConfig::BGR);
-    }
-    else {
-        app.ledsConfiguration->setColorConfigFor(0, LedColorConfig::GRB);
-    }
-
-    if(cc1->value == "RGB"){
-        app.ledsConfiguration->setColorConfigFor(1, LedColorConfig::RGB);
-    }
-    else if(cc1->value == "BGR"){
-        app.ledsConfiguration->setColorConfigFor(1, LedColorConfig::BGR);
-    }
-    else {
-        app.ledsConfiguration->setColorConfigFor(1, LedColorConfig::GRB);
-    }
+    app.ledsConfiguration->setColorConfigFor(0, parseColorConfig(cc0->value, LedColorConfig::GRB));
+    app.ledsConfiguration->setColorConfigFor(1, parseColorConfig(cc1->value, LedColorConfig::GRB));
 
     response.write("Update leds lenghts<br />");
     response.write("<strong>Changes will be applied after reboot</strong><br />");

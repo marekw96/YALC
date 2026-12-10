@@ -27,7 +27,7 @@ class WS2812 {
         ~WS2812();
 
         static uint32_t RGB(uint8_t red, uint8_t green, uint8_t blue) {
-            return (uint32_t)(blue) << 16 | (uint32_t)(green) << 8 | (uint32_t)(red);
+            return (uint32_t)(red) << 16 | (uint32_t)(green) << 8 | (uint32_t)(blue);
         };
 
         static uint32_t RGBW(uint8_t red, uint8_t green, uint8_t blue, uint8_t white) {
