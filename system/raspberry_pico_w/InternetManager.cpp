@@ -232,6 +232,7 @@ bool InternetManager::connectToSTA()
     isDHCPStarted = false;
 
     cyw43_arch_enable_sta_mode();
+    cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM);
     whenStartedConnectingToSTA = Time{}.current();
     //printf("[InternetManager::connectToSTA] %s %s %s\n", storedSSID.c_str(),storedPASSWORD.c_str(), to_char(storedAUTH));
     auto res = cyw43_arch_wifi_connect_async(storedSSID.c_str(), storedPASSWORD.c_str(), static_cast<uint32_t>(storedAUTH)) == 0;
