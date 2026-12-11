@@ -1,0 +1,1 @@
+while true; do [ -c /dev/ttyACM0 ] && screen /dev/ttyACM0 115200; sleep 0.5; done
