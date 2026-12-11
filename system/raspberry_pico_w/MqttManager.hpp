@@ -27,7 +27,8 @@ enum MqttStatus {
     INVALID_IP,
     TRIGGERED_START,
     STARTED,
-    DISABLING
+    DISABLING,
+    TRIGGER_RECONNECT
 };
 
 enum HaSendDiscoveryStatus {
@@ -65,6 +66,8 @@ static inline const char* to_str(MqttStatus status)
             return "STARTED";
         case MqttStatus::DISABLING:
             return "DISABLING";
+        case MqttStatus::TRIGGER_RECONNECT:
+            return "TRIGGER_RECONNECT";
         default:
             return "?";
     }
@@ -83,7 +86,7 @@ public:
     void init();
     void updateConfig(const MqttConfig& newConfig);
     MqttStatus getStatus() const;
-    void start();
+    bool start();
     HaSendDiscoveryStatus sendHomeAssistantDiscovery();
     void periodic();
 
