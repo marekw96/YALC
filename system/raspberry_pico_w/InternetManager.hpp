@@ -103,6 +103,7 @@ private:
     std::string apSSID = "YALC_AP";
     std::string apPASSWORD = "12345678";
     NetworkAuth apAUTH = NetworkAuth::NONE;
+    int last_status = 0;
 
     ConnectionStatus connectionStatus = ConnectionStatus::NOT_CONNECTED;
 
