@@ -192,20 +192,20 @@ MqttStatus MqttManager::getStatus() const
     return status;
 }
 
-void MqttManager::start()
+bool MqttManager::start()
 {
     if(!(ipaddr_aton(config.server.c_str(), &broker_ip)))
     {
         status = MqttStatus::INVALID_IP;
         printf("[MqttManager]start, cannot cast ip [%s] tp ip_addr\n", config.server.c_str());
-        return;
+        return false;
     }
 
     mqtt = mqtt_client_new();
     if(mqtt == NULL)
     {
         printf("[MqttManager]start failed to allocate mqtt_client\n");
-        return;
+        return false;
     }
 
     struct mqtt_connect_client_info_t ci;
@@ -231,10 +231,13 @@ void MqttManager::start()
     if(err == ERR_OK)
     {
         printf("[MqttManager]start triggered connecting\n");
+        status = MqttStatus::STARTED;
+        return true;
     }
     else
     {
         printf("[MqttManager]start error mqtt_client_connect\n");
+        return false;
     }
 }
 
@@ -269,7 +272,6 @@ void MqttManager::periodic()
         if(app.internetManager->getStatus() == ConnectionStatus::CONNECTED)
         {
             start();
-            status = MqttStatus::STARTED;
         }
     }
     else if(getStatus() == MqttStatus::DISABLING)
@@ -277,13 +279,17 @@ void MqttManager::periodic()
         disconnect();
         status = MqttStatus::DISCONNECTED;
     }
+    else if(getStatus() == MqttStatus::TRIGGER_RECONNECT)
+    {
+        disconnect();
+        status = MqttStatus::TRIGGERED_START;
+    }
     else if(getStatus() == MqttStatus::CONNECTED)
     {
         if(!mqtt_client_is_connected(mqtt))
         {
             printf("[MqttManager]periodic mqtt is not connected, reconnecting!\n");
-            disconnect();
-            start();
+            status = MqttStatus::TRIGGER_RECONNECT;
         }
         else
         {
@@ -352,6 +358,11 @@ void MqttManager::connection_callback(mqtt_connection_status_t newStatus)
     if(status != oldStatus)
     {
         printf("[MqttManager]connection_callback %s -> %s\n", to_str(oldStatus), to_str(status));
+        if((status == MqttStatus::DISCONNECTED || status == MqttStatus::TIMEOUT) && config.enabled)
+        {
+            printf("[MqttManager]connection_callback try reconnect");
+            status = MqttStatus::TRIGGER_RECONNECT;
+        }
     }
 }
 
@@ -513,6 +524,10 @@ void MqttManager::handleOnOff(std::string_view payload)
 
 void MqttManager::disconnect()
 {
-    mqtt_disconnect(mqtt);
-    mqtt_client_free(mqtt);
+    if(mqtt != nullptr)
+    {
+        mqtt_disconnect(mqtt);
+        mqtt_client_free(mqtt);
+        mqtt = nullptr;
+    }
 }

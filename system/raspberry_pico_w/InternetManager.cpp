@@ -224,6 +224,7 @@ bool InternetManager::connectToSTA()
     connectionStatus = ConnectionStatus::NOT_CONNECTED;
     prefferedType = NetworkType::STANDALONE;
     requestedNetworkType = NetworkType::STANDALONE;
+    last_status = CYW43_LINK_DOWN;
 
     cyw43_arch_disable_ap_mode();
 
@@ -232,6 +233,7 @@ bool InternetManager::connectToSTA()
     isDHCPStarted = false;
 
     cyw43_arch_enable_sta_mode();
+    cyw43_wifi_pm(&cyw43_state, CYW43_NONE_PM);
     whenStartedConnectingToSTA = Time{}.current();
     //printf("[InternetManager::connectToSTA] %s %s %s\n", storedSSID.c_str(),storedPASSWORD.c_str(), to_char(storedAUTH));
     auto res = cyw43_arch_wifi_connect_async(storedSSID.c_str(), storedPASSWORD.c_str(), static_cast<uint32_t>(storedAUTH)) == 0;
@@ -245,6 +247,7 @@ void InternetManager::enableAPMode()
     connectionStatus = ConnectionStatus::NOT_CONNECTED;
     prefferedType = NetworkType::ACCESS_POINT;
     requestedNetworkType = NetworkType::ACCESS_POINT;
+    last_status = CYW43_LINK_DOWN;
 
     cyw43_arch_disable_sta_mode();
     cyw43_arch_enable_ap_mode(apSSID.c_str(), apPASSWORD.c_str(), static_cast<uint32_t>(apAUTH));
@@ -258,12 +261,21 @@ void InternetManager::deinit()
     cyw43_arch_deinit();
 }
 
-static int last_status = 0;
 int InternetManager::pollSTALink()
 {
+    if(prefferedType != NetworkType::STANDALONE)
+        return last_status;
+
     auto status = cyw43_tcpip_link_status(&cyw43_state, CYW43_ITF_STA);
     if(last_status != status) {
         printf("Status changed from %s[%d] to %s[%d] \n", connection_status(last_status), last_status, connection_status(status), status);
+        if(last_status == CYW43_LINK_UP)
+        {
+            printf("[InternetManager]pollSTALink connected but dropped\n");
+            disconnectSTAForTest();
+            connectToSTA();
+            return CYW43_LINK_DOWN;
+        }
         last_status = status;
     }
 
@@ -282,19 +294,6 @@ void InternetManager::periodic()
     cyw43_arch_poll();
     sys_check_timeouts();
 
-    auto status = pollSTALink();
-
-    if(connectionStatus != ConnectionStatus::CONNECTED){
-        auto now = Time{}.current();
-        auto diff = now - whenStartedConnectingToSTA;
-        if(diff.asSeconds() > 10) {
-            printf("[InternetManager]Still not connected after 10 secs. Starting AP\n");
-            printf("[InternetManager]diff %d\n", diff.asSeconds());
-            printf("[InternetManager]status %d\n", status);
-            enableAPMode();
-        }
-    }
-
     if(requestedNetworkType != prefferedType) {
         //setPrefferedNetworkType(requestedNetworkType);
         if(requestedNetworkType == NetworkType::ACCESS_POINT) {
@@ -302,6 +301,24 @@ void InternetManager::periodic()
         }
         else if(requestedNetworkType == NetworkType::STANDALONE){
             connectToSTA();
+        }
+    }
+
+    if(prefferedType != NetworkType::STANDALONE)
+        return;
+
+    auto status = pollSTALink();
+
+    if(connectionStatus != ConnectionStatus::CONNECTED){
+        auto now = Time{}.current();
+        auto diff = now - whenStartedConnectingToSTA;
+        if(diff.asSeconds() > 10) {
+            printf("[InternetManager]Still not connected after 10 secs. Retry\n");
+            printf("[InternetManager]diff %d\n", diff.asSeconds());
+            printf("[InternetManager]status %d\n", status);
+            disconnectSTAForTest();
+            connectToSTA();
+            whenStartedConnectingToSTA = now;
         }
     }
 }
