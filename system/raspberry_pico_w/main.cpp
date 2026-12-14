@@ -29,8 +29,6 @@
 #include "webpages/api/PowerApi.hpp"
 #include "webpages/api/BrightnessApi.hpp"
 
-#include "UDPSocket.hpp"
-#include "Discover.hpp"
 #include "WebSerialConfig.hpp"
 
 Application application;
@@ -63,14 +61,7 @@ void core_with_non_rt_stuff() {
     WebServer webServer;
     LedsConfiguration ledsConfiguration(application);
     InputManager inputManager(application);
-    UDPSocket udpSocket;
-    Discover::DeviceDescription description{.name = {'L', 'E','D', 'Y'}, .type = Discover::Type::LEDS};
-    Discover::SocketFunctions socketBroadcastFunctions;
     MqttManager mqttManager(application);
-
-    socketBroadcastFunctions.obj = &udpSocket;
-    socketBroadcastFunctions.sendBroadcast = reinterpret_cast<Discover::SendUDPPacketFunctionType>(&UDPSocket::sendBroadcast);
-    //Discover::Sender discoverMessanger(description, {}, socketBroadcastFunctions);
 
     application.internetManager = &internet;
     application.ledsConfiguration = &ledsConfiguration;
