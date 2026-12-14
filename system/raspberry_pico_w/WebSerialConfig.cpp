@@ -31,7 +31,7 @@ namespace {
 constexpr size_t MAX_LINE_LENGTH = 512;
 constexpr uint64_t LED_BLINK_INTERVAL_MS = 500;
 constexpr uint64_t LED_TEST_BLINK_INTERVAL_MS = 150;
-constexpr uint32_t DEFAULT_WIFI_TEST_TIMEOUT_MS = 15000;
+constexpr uint32_t DEFAULT_WIFI_TEST_TIMEOUT_MS = 30000;
 constexpr uint32_t MIN_WIFI_TEST_TIMEOUT_MS = 3000;
 constexpr uint32_t MAX_WIFI_TEST_TIMEOUT_MS = 30000;
 constexpr uint32_t WATCHDOG_REBOOT_DELAY_MS = 350;
