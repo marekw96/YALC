@@ -25,6 +25,16 @@ if(NOT TARGET generate_static_headers)
     add_custom_target(generate_static_headers DEPENDS ${GENERATED_STATIC_HPPS})
 endif()
 
+set(BUILD_INFO_HPP "${PROJECT_BINARY_DIR}/BuildInfo.hpp")
+add_custom_target(generate_build_info ALL
+    COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/generate_build_info.py"
+            --repo-dir "${PROJECT_SOURCE_DIR}"
+            "${BUILD_INFO_HPP}"
+    BYPRODUCTS "${BUILD_INFO_HPP}"
+    COMMENT "Generating BuildInfo.hpp..."
+    VERBATIM
+)
+
 add_subdirectory(pythonAnimations/py_implementation/embed_micropython/)
 
 include_directories(${YALC_PROTOCOL_INCLUDES})
@@ -70,7 +80,7 @@ list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/Application.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/WebSerialConfig.cpp")
 
 add_executable(RpiPicoW_YALC ${YALC_PROTOCOL_SRC}  ${RPI_PICO_W_SRC})
-add_dependencies(RpiPicoW_YALC generate_animation_headers generate_static_headers)
+add_dependencies(RpiPicoW_YALC generate_animation_headers generate_static_headers generate_build_info)
 
 target_include_directories(RpiPicoW_YALC PUBLIC
                           "${PROJECT_BINARY_DIR}"
