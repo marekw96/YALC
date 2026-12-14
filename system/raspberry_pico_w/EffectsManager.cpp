@@ -1,4 +1,5 @@
 #include "EffectsManager.hpp"
+#include "converts.hpp"
 
 #include "../pythonAnimations/MyAnimation.py.hpp"
 #include "../pythonAnimations/FallingStar.py.hpp"
@@ -18,7 +19,7 @@ bool EffectsManager::init()
 
     auto additionalCfg = app.storage->read_string("cfg/eff_additional");
     if(!additionalCfg.empty()){
-        nextAnimationTimeoutMs = std::atoi(additionalCfg.c_str());
+        nextAnimationTimeoutMs = to_uint32(additionalCfg).value_or(0);
         printf("[EffectsManager]nextAnimationTimeoutMs: %d\n", nextAnimationTimeoutMs);
     }
 
@@ -341,9 +342,11 @@ std::vector<ParameterDescription> EffectsManager::readEffectParameters(const cha
     if(end == std::string::npos)
         return paramsOut;
 
-    auto numberOfParameters = std::stoi(params.substr(0, end));
+    auto numberOfParameters = to_uint32(std::string_view(params).substr(0, end));
+    if(!numberOfParameters)
+        return paramsOut;
     //printf("numberOfParameters: %s\n", params.substr(0, end).c_str());
-    for(int i = 0; i < numberOfParameters; ++i) {
+    for(uint32_t i = 0; i < *numberOfParameters; ++i) {
         auto begin = end+1;
         end = params.find("\n", begin);
         if(end == std::string::npos)
@@ -401,8 +404,10 @@ std::vector<InputConnection> EffectsManager::readEffectInputs(const char *path)
 
     printf("readEffectsInputs \n%s\n", params.c_str());
 
-    auto numberOfInputs = std::stoi(params.substr(0, end));
-        for(int i = 0; i < numberOfInputs; ++i) {
+    auto numberOfInputs = to_uint32(std::string_view(params).substr(0, end));
+    if(!numberOfInputs)
+        return inputsOut;
+    for(uint32_t i = 0; i < *numberOfInputs; ++i) {
         auto begin = end+1;
         end = params.find("\n", begin);
         if(end == std::string::npos)
@@ -449,9 +454,9 @@ void EffectsManager::storedDirEntry(const Storage::DirEntryInfo &entry)
     std::string entryName = entry.name;
     if(entryName.find("e_") == 0) {
         std::string idString = entryName.substr(2);
-        if(idString.size() == 0)
+        auto id = to_uint32(idString);
+        if(!id)
             return;
-        uint32_t id = std::stoi(idString);
 
         auto path = std::string("eff/") + entryName + "/name";
         auto effectName = app.storage->read_string(path.c_str());
@@ -460,7 +465,7 @@ void EffectsManager::storedDirEntry(const Storage::DirEntryInfo &entry)
         auto parameters = readEffectParameters(pathParameters.c_str());
         auto inputs = readEffectInputs(pathInputs.c_str());
 
-        registerNewEffect(id, effectName, parameters, inputs);
+        registerNewEffect(*id, effectName, parameters, inputs);
     }
 }
 

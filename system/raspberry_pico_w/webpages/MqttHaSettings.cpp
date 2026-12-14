@@ -6,9 +6,8 @@
 #include "static/footer.html.hpp"
 
 #include "WebHelpers.hpp"
+#include "converts.hpp"
 #include <string_view>
-#include <optional>
-#include <charconv>
 
 namespace {
 static bool isValidIpAddress(std::string_view ip)
@@ -43,15 +42,6 @@ static bool isValidIpAddress(std::string_view ip)
     return dots == 3;
 }
 
-std::optional<uint16_t> to_uint16(std::string_view sv) {
-    uint16_t value = 0;
-    auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), value);
-
-    if (ec == std::errc{} && ptr == sv.data() + sv.size()) {
-        return value;
-    }
-    return std::nullopt;
-}
 bool isNameValid(std::string_view name) {
     if (name.empty()) return false;
 
@@ -154,7 +144,6 @@ void MqttHaSettingsPage::handleSettingsUpdate(const Request &request, Response &
     auto usernameParam = request.getParameter("username");
     auto passwordParam = request.getParameter("password");
     auto deviceNameParam = request.getParameter("device_name");
-    auto castedServerPort = to_uint16(serverPortParam->value);
 
     if(!serverIpParam || !isValidIpAddress(serverIpParam->value))
     {
@@ -162,7 +151,8 @@ void MqttHaSettingsPage::handleSettingsUpdate(const Request &request, Response &
         return;
     }
 
-    if(!serverPortParam || !castedServerPort)
+    auto castedServerPort = serverPortParam ? to_uint16(serverPortParam->value) : std::nullopt;
+    if(!castedServerPort)
     {
         response.write("<strong>Invalid server port</strong><br /><br />");
         return;

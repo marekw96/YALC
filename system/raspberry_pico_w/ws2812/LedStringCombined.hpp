@@ -46,7 +46,7 @@ public:
         }
     }
 
-    void setColors(uint32_t startPixel, byte* data, uint32_t numberOfPixels) {
+    void setColors(uint32_t startPixel, uint8_t* data, uint32_t numberOfPixels) {
         //python animations for now only sets one pixel at time.
         //In future it needs to be done better!
 

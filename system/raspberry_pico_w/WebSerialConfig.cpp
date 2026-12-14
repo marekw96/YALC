@@ -1,4 +1,5 @@
 #include "WebSerialConfig.hpp"
+#include "converts.hpp"
 
 #include "Application.hpp"
 #include "InternetManager.hpp"
@@ -379,21 +380,11 @@ FieldLookupResult findObjectUIntField(
                 return FieldLookupResult::INVALID;
             }
             const std::string_view raw = tokenView(json, valTok);
-            if (raw.empty()) {
+            auto parsed = to_uint32(raw);
+            if (!parsed) {
                 return FieldLookupResult::INVALID;
             }
-            uint32_t parsed = 0;
-            for (char c : raw) {
-                if (c < '0' || c > '9') {
-                    return FieldLookupResult::INVALID;
-                }
-                const uint32_t digit = static_cast<uint32_t>(c - '0');
-                if (parsed > (UINT32_MAX - digit) / 10u) {
-                    return FieldLookupResult::INVALID;
-                }
-                parsed = parsed * 10u + digit;
-            }
-            outValue = parsed;
+            outValue = *parsed;
             return FieldLookupResult::FOUND;
         }
 

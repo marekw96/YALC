@@ -27,9 +27,8 @@ endif()
 
 add_subdirectory(pythonAnimations/py_implementation/embed_micropython/)
 
-include_directories(${YALC_PROTOCOL_INCLUDES})
+include_directories("system/common")
 include_directories("system/raspberry_pico_w")
-include_directories("discover")
 set (CMAKE_CXX_STANDARD 17)
 set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -fexceptions")
 set(PICO_CXX_ENABLE_EXCEPTIONS 1)
@@ -43,6 +42,7 @@ add_subdirectory("system/raspberry_pico_w/littlefs-lib")
 add_library(jsmn INTERFACE)
 target_include_directories(jsmn INTERFACE "${CMAKE_CURRENT_LIST_DIR}/jsmn")
 
+list(APPEND "RPI_PICO_W_SRC" "system/common/converts.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/main.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/Time.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/ws2812/ws2812.cpp")
@@ -63,13 +63,12 @@ list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/Storage.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/LedsConfiguration.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/UDPSocket.cpp")
 list(APPEND "RPI_PICO_W_SRC" "pythonAnimations/AnimationEngine.cpp")
-list(APPEND "RPI_PICO_W_SRC" "discover/Discover.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/InputManager.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/MqttManager.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/Application.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/WebSerialConfig.cpp")
 
-add_executable(RpiPicoW_YALC ${YALC_PROTOCOL_SRC}  ${RPI_PICO_W_SRC})
+add_executable(RpiPicoW_YALC ${RPI_PICO_W_SRC})
 add_dependencies(RpiPicoW_YALC generate_animation_headers generate_static_headers)
 
 target_include_directories(RpiPicoW_YALC PUBLIC
