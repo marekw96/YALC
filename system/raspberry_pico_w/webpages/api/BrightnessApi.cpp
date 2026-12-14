@@ -1,21 +1,6 @@
 
 #include "BrightnessApi.hpp"
-
-#include <charconv>
-#include <optional>
-#include <string_view>
-
-namespace {
-std::optional<uint16_t> to_uint16(std::string_view sv) {
-    uint16_t value = 0;
-    auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), value);
-
-    if (ec == std::errc{} && ptr == sv.data() + sv.size()) {
-        return value;
-    }
-    return std::nullopt;
-}
-}
+#include "converts.hpp"
 
 BrightnessApi::BrightnessApi(Application &app)
     :app(app)

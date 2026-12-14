@@ -3,10 +3,10 @@
 #include <fstream>
 #include <string>
 
-#include "Common.hpp"
+#include <cstdint>
 #include "Time.hpp"
-#include "../pythonAnimations/AnimationEngine.hpp"
-#include "../pythonAnimations/MyAnimation.py.hpp"
+#include "../../pythonAnimations/AnimationEngine.hpp"
+#include "../../pythonAnimations/MyAnimation.py.hpp"
 #include "SFMLDisplay.hpp"
 
 std::string readWholeFile(std::string fileName) {

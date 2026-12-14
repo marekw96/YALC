@@ -34,12 +34,12 @@ uint64_t SFMLDisplay::ledsCount() const
     return pixels.size();
 }
 
-YALC::ColorOrder SFMLDisplay::colorOrder() const
+ColorOrder SFMLDisplay::colorOrder() const
 {
-    return YALC::ColorOrder::RGB;
+    return ColorOrder::RGB;
 }
 
-void SFMLDisplay::setColors(uint32_t startPixel, byte *data, uint32_t numberOfPixels)
+void SFMLDisplay::setColors(uint32_t startPixel, uint8_t *data, uint32_t numberOfPixels)
 {
     for(int i = 0; i < numberOfPixels; ++i) {
         pixels[startPixel + i].data[0] = data[i*3 + 0];

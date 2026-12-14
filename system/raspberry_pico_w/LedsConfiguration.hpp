@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Application.hpp"
-#include "Common.hpp"
+#include "ColorOrder.hpp"
 #include <array>
 #include <string>
 
@@ -24,7 +24,7 @@ inline constexpr std::array<LedColorConfig, 6> ALL_LED_COLOR_CONFIGS{
 };
 
 const char* to_char(LedColorConfig val);
-YALC::ColorOrder to_colorOrder(LedColorConfig val);
+ColorOrder to_colorOrder(LedColorConfig val);
 LedColorConfig parseColorConfig(const std::string& val, LedColorConfig fallback = LedColorConfig::RGB);
 
 struct LedConfig {

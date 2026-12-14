@@ -25,7 +25,7 @@ Socket::~Socket()
     cyw43_arch_deinit();
 }
 
-bool Socket::sendBroadcast(byte* payload, uint64_t size)
+bool Socket::sendBroadcast(uint8_t* payload, uint64_t size)
 {
     cyw43_arch_lwip_begin();
     ip4_addr broadcastIp;
@@ -48,7 +48,7 @@ Packet Socket::getPacket()
     return capturedPacket;
 }
 
-bool Socket::send(const ClientData &client, byte *payload, uint64_t size)
+bool Socket::send(const ClientData &client, uint8_t *payload, uint64_t size)
 {
     cyw43_arch_lwip_begin();
     pbuf *p = pbuf_alloc(PBUF_TRANSPORT, size, PBUF_RAM);

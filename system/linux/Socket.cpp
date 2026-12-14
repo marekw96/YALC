@@ -40,7 +40,7 @@ Socket::~Socket()
     close(socketFd);
 }
 
-bool Socket::sendBroadcast(byte* payload, uint64_t size)
+bool Socket::sendBroadcast(uint8_t* payload, uint64_t size)
 {
     sockaddr_in to;
     memset(&to, 0, sizeof(to));
@@ -65,7 +65,7 @@ Packet Socket::getPacket()
     return capturedPacket;
 }
 
-bool Socket::send(const ClientData &client, byte *payload, uint64_t size)
+bool Socket::send(const ClientData &client, uint8_t *payload, uint64_t size)
 {
     auto sendBytes = sendto(socketFd, payload, size, 0, reinterpret_cast<sockaddr*>(const_cast<sockaddr_in*>(&client.addr)), sizeof(client.addr));
     if(sendBytes != -1) {
