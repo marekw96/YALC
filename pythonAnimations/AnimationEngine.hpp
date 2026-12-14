@@ -30,6 +30,7 @@ class AnimationEngine {
     public:
         AnimationEngine(Display& display)
             : display(display)
+            , stackTop(__builtin_frame_address(0))
         {
             display_obj = &display;
             python_engine_obj = this;
@@ -53,7 +54,7 @@ class AnimationEngine {
             }
             for(int i = 0; i < sizeof(heap); ++i) heap[i] = 0;
 
-            mp_embed_init(&heap[0], sizeof(heap));
+            mp_embed_init(&heap[0], sizeof(heap), stackTop);
 
             bindGetNumberOfPixels();
             bindSetPixelColorRGB();
@@ -186,6 +187,7 @@ class AnimationEngine {
 
 
         Display& display;
+        void* stackTop = nullptr;
         bool initDone = false;
         std::string moduleName;
         std::vector<ParameterDescription> parameters;
