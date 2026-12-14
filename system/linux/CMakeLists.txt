@@ -1,8 +1,5 @@
 message("Linux build!")
 
-message("included ${YALC_PROTOCOL_INCLUDES}")
-message("src ${YALC_PROTOCOL_SRC}")
-
 project(YALC C CXX)
 
 set (CMAKE_CXX_STANDARD 17)
@@ -10,7 +7,7 @@ set (CMAKE_CXX_STANDARD 17)
 include("${PROJECT_SOURCE_DIR}/pythonAnimations/animations.cmake")
 add_subdirectory(pythonAnimations/py_implementation/embed_micropython/)
 
-include_directories(${YALC_PROTOCOL_INCLUDES})
+include_directories("system/common")
 include_directories("system/linux")
 
 find_package(SFML 2.5 COMPONENTS graphics REQUIRED)

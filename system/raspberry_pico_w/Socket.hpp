@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Common.hpp"
+#include <cstdint>
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
 
@@ -11,7 +11,7 @@ struct ClientData{
 
 struct Packet{
     ClientData sender;
-    byte payload[1500];
+    uint8_t payload[1500];
 };
 
 class Socket {
@@ -21,8 +21,8 @@ public:
     Socket& operator=(const Socket& other) = delete;
     ~Socket();
 
-    bool sendBroadcast(byte* payload, uint64_t size);
-    bool send(const ClientData& client, byte* payload, uint64_t size);
+    bool sendBroadcast(uint8_t* payload, uint64_t size);
+    bool send(const ClientData& client, uint8_t* payload, uint64_t size);
     bool hasPacket();
     Packet getPacket();
     void gotPacket(pbuf*p, const ip_addr_t* addr, uint16_t port);

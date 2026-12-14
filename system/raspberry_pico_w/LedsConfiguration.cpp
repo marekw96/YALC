@@ -5,16 +5,16 @@ namespace {
 struct ColorConfigMapping {
     LedColorConfig config;
     const char* name;
-    YALC::ColorOrder order;
+    ColorOrder order;
 };
 
 constexpr std::array<ColorConfigMapping, 6> kColorConfigMappings{{
-    {LedColorConfig::RGB, "RGB", YALC::ColorOrder::RGB},
-    {LedColorConfig::RBG, "RBG", YALC::ColorOrder::RBG},
-    {LedColorConfig::GRB, "GRB", YALC::ColorOrder::GRB},
-    {LedColorConfig::GBR, "GBR", YALC::ColorOrder::GBR},
-    {LedColorConfig::BRG, "BRG", YALC::ColorOrder::BRG},
-    {LedColorConfig::BGR, "BGR", YALC::ColorOrder::BGR},
+    {LedColorConfig::RGB, "RGB", ColorOrder::RGB},
+    {LedColorConfig::RBG, "RBG", ColorOrder::RBG},
+    {LedColorConfig::GRB, "GRB", ColorOrder::GRB},
+    {LedColorConfig::GBR, "GBR", ColorOrder::GBR},
+    {LedColorConfig::BRG, "BRG", ColorOrder::BRG},
+    {LedColorConfig::BGR, "BGR", ColorOrder::BGR},
 }};
 
 void parsePinLine(const std::string& line, LedConfig& out)
@@ -106,14 +106,14 @@ const char * to_char(LedColorConfig val)
     return "?";
 }
 
-YALC::ColorOrder to_colorOrder(LedColorConfig val)
+ColorOrder to_colorOrder(LedColorConfig val)
 {
     for(const auto& entry : kColorConfigMappings) {
         if(entry.config == val) {
             return entry.order;
         }
     }
-    return YALC::ColorOrder::GRB;
+    return ColorOrder::GRB;
 }
 
 LedColorConfig parseColorConfig(const std::string& val, LedColorConfig fallback)
