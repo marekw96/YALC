@@ -312,8 +312,8 @@ void InternetManager::periodic()
     if(connectionStatus != ConnectionStatus::CONNECTED){
         auto now = Time{}.current();
         auto diff = now - whenStartedConnectingToSTA;
-        if(diff.asSeconds() > 10) {
-            printf("[InternetManager]Still not connected after 10 secs. Retry\n");
+        if(diff.asSeconds() > 30) {
+            printf("[InternetManager]Still not connected after 30 secs. Retry\n");
             printf("[InternetManager]diff %d\n", diff.asSeconds());
             printf("[InternetManager]status %d\n", status);
             disconnectSTAForTest();

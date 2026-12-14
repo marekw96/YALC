@@ -24,6 +24,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          fetch-tags: true
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -37,6 +38,31 @@ jobs:
           tags: yalc-builder:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Prepare semver tag (YALC2)
+        id: release_tag
+        if: github.event_name == 'push' && github.ref == 'refs/heads/YALC2'
+        run: |
+          git fetch --tags --force
+
+          EXISTING_TAG=$(git tag --points-at HEAD --list 'v[0-9]*.[0-9]*.[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          if [ -n "$EXISTING_TAG" ]; then
+            NEXT_TAG="$EXISTING_TAG"
+            echo "Reusing existing tag on HEAD: $NEXT_TAG"
+          else
+            LATEST_TAG=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+            if [ -z "$LATEST_TAG" ]; then
+              NEXT_TAG="v0.1.0"
+            else
+              VERSION="${LATEST_TAG#v}"
+              IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
+              NEXT_TAG="v${MAJOR}.${MINOR}.$((PATCH + 1))"
+            fi
+            git tag "$NEXT_TAG" "${{ github.sha }}"
+            echo "Created local tag for build: $NEXT_TAG"
+          fi
+
+          echo "tag=$NEXT_TAG" >> "$GITHUB_OUTPUT"
 
       - name: Run build inside Docker container
         run: |
@@ -73,30 +99,46 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Publish latest GitHub Release (YALC2)
+      - name: Push tag and publish GitHub Release (YALC2)
         if: github.event_name == 'push' && github.ref == 'refs/heads/YALC2'
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release_tag.outputs.tag }}
         run: |
-          git tag -f latest "${{ github.sha }}"
-          git push -f origin latest
+          git push origin "refs/tags/${RELEASE_TAG}"
 
-          NOTES="Automated Raspberry Pi Pico W firmware build from branch \`YALC2\` (commit \`${{ github.sha }}\`)."
+          NOTES="Automated Raspberry Pi Pico W firmware build from branch \`YALC2\` (tag \`${RELEASE_TAG}\`, commit \`${{ github.sha }}\`)."
           FILES=(
             "build/RpiPicoW_YALC.uf2"
             "build/RpiPicoW_YALC.elf"
             "build/RpiPicoW_YALC.bin"
           )
 
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release edit "${RELEASE_TAG}" \
+              --title "${RELEASE_TAG}" \
+              --notes "$NOTES" \
+              --latest
+            gh release upload "${RELEASE_TAG}" "${FILES[@]}" --clobber
+          else
+            gh release create "${RELEASE_TAG}" "${FILES[@]}" \
+              --title "${RELEASE_TAG}" \
+              --notes "$NOTES" \
+              --latest
+          fi
+
+          git tag -f latest "${{ github.sha }}"
+          git push -f origin latest
+
           if gh release view latest >/dev/null 2>&1; then
             gh release edit latest \
               --title "Latest Build (YALC2)" \
               --notes "$NOTES" \
-              --latest
+              --latest=false
             gh release upload latest "${FILES[@]}" --clobber
           else
             gh release create latest "${FILES[@]}" \
               --title "Latest Build (YALC2)" \
               --notes "$NOTES" \
-              --latest
+              --latest=false
           fi

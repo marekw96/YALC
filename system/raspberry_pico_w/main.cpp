@@ -30,6 +30,7 @@
 #include "webpages/api/BrightnessApi.hpp"
 
 #include "WebSerialConfig.hpp"
+#include "BuildInfo.hpp"
 
 Application application;
 
@@ -215,6 +216,12 @@ int main() {
     }
 
     delayStartup();
+
+    printf("=== YALC Firmware ===\n");
+    printf("Build time: %s\n", BuildInfo::TIME);
+    printf("Git tag:    %s\n", BuildInfo::GIT_TAG);
+    printf("Git commit: %s\n", BuildInfo::GIT_COMMIT);
+    printf("=====================\n");
 
     Storage storage;
     initStorage(storage);
