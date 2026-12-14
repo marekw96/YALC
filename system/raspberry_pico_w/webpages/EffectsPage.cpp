@@ -5,6 +5,18 @@
 #include "static/footer.html.hpp"
 
 #include "WebHelpers.hpp"
+#include "converts.hpp"
+
+namespace {
+std::optional<uint32_t> extractEffectId(const std::string& uri)
+{
+    auto part = uri.rfind("/");
+    if (part == std::string::npos || part == uri.length() - 1) {
+        return std::nullopt;
+    }
+    return to_uint32(std::string_view(uri).substr(part + 1));
+}
+} // namespace
 
 EffectsPage::EffectsPage(Application &app)
     :app(app)
@@ -134,17 +146,15 @@ RequestHandler EffectsPage::getHandler()
 
 void EffectsPage::handleSelectingNewEffect(const Request &request, Response &response)
 {
-    auto part = request.uri.rfind("/");
-    if(part == request.uri.length()-1) {
+    auto id = extractEffectId(request.uri);
+    if(!id) {
         response.write("Unable to change effect<br />");
         return;
     }
 
-    auto id_str = request.uri.substr(part+1);
-    uint32_t id = std::atoi(id_str.c_str());
-    app.effectsManager->selectEffect(id);
+    app.effectsManager->selectEffect(*id);
     response.write("Changed to ");
-    response.write(id_str);
+    response.write(std::to_string(*id));
     response.write("<br />");
 }
 
@@ -177,21 +187,18 @@ bool EffectsPage::handleAddingNewEffect(const Request &request, Response &respon
 
 void EffectsPage::handleRemovingEffect(const Request &request, Response &response)
 {
-    auto part = request.uri.rfind("/");
-    if(part == request.uri.length()-1) {
+    auto id = extractEffectId(request.uri);
+    if(!id) {
         response.write("Unable to  effect<br />");
         return;
     }
 
-    auto id_str = request.uri.substr(part+1);
-    uint32_t id = std::atoi(id_str.c_str());
-
-    if(id == app.effectsManager->getSelectedEffectId()) {
+    if(*id == app.effectsManager->getSelectedEffectId()) {
         response.write("Cannot remove selected effect<br />");
         return;
     }
 
-    auto result = app.effectsManager->removeEffect(id);
+    auto result = app.effectsManager->removeEffect(*id);
     if(result) {
         response.write("Effect removed<br />");
     }
@@ -202,75 +209,65 @@ void EffectsPage::handleRemovingEffect(const Request &request, Response &respons
 
 bool EffectsPage::handleRemovingEffectQuestion(const Request &request, Response &response)
 {
-    auto part = request.uri.rfind("/");
-    if(part == request.uri.length()-1) {
+    auto id = extractEffectId(request.uri);
+    if(!id) {
         response.write("Unable to  effect<br />");
         return true;
     }
 
-    auto id_str = request.uri.substr(part+1);
-    uint32_t id = std::atoi(id_str.c_str());
-
-    if(id == app.effectsManager->getSelectedEffectId()) {
+    if(*id == app.effectsManager->getSelectedEffectId()) {
         response.write("Cannot remove selected effect<br />");
         return true;
     }
 
-    response.write("Do You want to remove effect? Click <a href=\"/effects/remove_yes/").write(std::to_string(id)).write("\">here</a> to remove.<br />");
+    response.write("Do You want to remove effect? Click <a href=\"/effects/remove_yes/").write(std::to_string(*id)).write("\">here</a> to remove.<br />");
 
     return false;
 }
 
 void EffectsPage::handlechangeParameters(const Request &request, Response &response)
 {
-    auto part = request.uri.rfind("/");
-    if(part == request.uri.length()-1) {
+    auto id = extractEffectId(request.uri);
+    if(!id) {
         response.write("Unable to set effect parameter<br />");
         return;
     }
 
-    auto id_str = request.uri.substr(part+1);
-    uint32_t id = std::atoi(id_str.c_str());
-
     for(const auto& param : request.parameters) {
-        printf("[EffectsPage]setting parameter %s for id %d with value %s\n", param.name.c_str(), id, param.value.c_str());
-        app.effectsManager->setParameterForEffect(id, param.name, param.value.substr(1));
+        printf("[EffectsPage]setting parameter %s for id %d with value %s\n", param.name.c_str(), *id, param.value.c_str());
+        app.effectsManager->setParameterForEffect(*id, param.name, param.value.substr(1));
     }
 }
 
 void EffectsPage::handleChangeRotation(const Request &request, Response &response)
 {
     auto timeoutParam = request.getParameter("timeout");
+    auto value = timeoutParam ? to_uint32(timeoutParam->value) : std::nullopt;
 
-    if(!timeoutParam) {
+    if(!value) {
         response.write("Unable to change rotation<br />");
         return;
     }
 
-    uint32_t value = std::atoi(timeoutParam->value.c_str());
-
-    app.effectsManager->setNextAnimationTimeout(value);
+    app.effectsManager->setNextAnimationTimeout(*value);
 
     response.write("Changed timeout!<br />");
 }
 
 void EffectsPage::handlechangeInputConnections(const Request &request, Response &response)
 {
-    auto part = request.uri.rfind("/");
-    if(part == request.uri.length()-1) {
+    auto id = extractEffectId(request.uri);
+    if(!id) {
         response.write("Unable to set input connection<br />");
         return;
     }
 
-    auto id_str = request.uri.substr(part+1);
-    uint32_t id = std::atoi(id_str.c_str());
-
     for(const auto& param : request.parameters) {
         //Input type compatibility should be checked in EffectsManager
-        printf("[EffectsPage]setting input for effect[%d] %s->%s\n", id, param.value.c_str(), param.name.c_str());
-        app.effectsManager->setInputForEffect(id, param.name, param.value);
+        printf("[EffectsPage]setting input for effect[%d] %s->%s\n", *id, param.value.c_str(), param.name.c_str());
+        app.effectsManager->setInputForEffect(*id, param.name, param.value);
     }
 
-    if(app.effectsManager->getSelectedEffectId() == id)
+    if(app.effectsManager->getSelectedEffectId() == *id)
         app.effectsManager->reloadCurrentEffect();
 }

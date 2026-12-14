@@ -5,6 +5,7 @@
 
 #include "LedsConfiguration.hpp"
 #include "WebHelpers.hpp"
+#include "converts.hpp"
 
 LedsConfigurationPage::LedsConfigurationPage(Application &app)
     :app(app)
@@ -71,11 +72,15 @@ void LedsConfigurationPage::handleChaningPixelsNumber(const Request &request, Re
         return;
     }
 
-    auto pin0value = std::stoi(pin0->value);
-    auto pin1value = std::stoi(pin1->value);
+    auto pin0value = to_uint32(pin0->value);
+    auto pin1value = to_uint32(pin1->value);
+    if(!pin0value || !pin1value) {
+        response.write("Please provide valid values<br />");
+        return;
+    }
 
-    app.ledsConfiguration->setPixelsFor(0, pin0value);
-    app.ledsConfiguration->setPixelsFor(1, pin1value);
+    app.ledsConfiguration->setPixelsFor(0, *pin0value);
+    app.ledsConfiguration->setPixelsFor(1, *pin1value);
 
     app.ledsConfiguration->setColorConfigFor(0, parseColorConfig(cc0->value, LedColorConfig::GRB));
     app.ledsConfiguration->setColorConfigFor(1, parseColorConfig(cc1->value, LedColorConfig::GRB));

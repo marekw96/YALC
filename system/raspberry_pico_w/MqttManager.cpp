@@ -8,22 +8,12 @@
 #include "pico/unique_id.h"
 #include <sstream>
 #include <cstring>
-#include <charconv>
 #include <optional>
 #include <vector>
 #include "InternetManager.hpp"
+#include "converts.hpp"
 
 namespace {
-std::optional<uint16_t> to_uint16(std::string_view sv) {
-    uint16_t value = 0;
-    auto [ptr, ec] = std::from_chars(sv.data(), sv.data() + sv.size(), value);
-
-    if (ec == std::errc{} && ptr == sv.data() + sv.size()) {
-        return value;
-    }
-    return std::nullopt;
-}
-
 bool ends_with(std::string_view text, std::string_view needle){
     return text.size() >= needle.size() &&
            text.substr(text.size() - needle.size()) == needle;
@@ -455,11 +445,12 @@ MqttConfig MqttManager::readStoredConfig()
             return {};
         }
 
-        auto [ptr, ec] = std::from_chars(portStr.data(), portStr.data() + portStr.size(), cfg.port);
-        if (ec != std::errc{} || ptr != portStr.data() + portStr.size()) {
-            printf("[MqttManager]readStoredConfig failed to parse port %s\n", portStr);
+        auto parsedPort = to_uint16(portStr);
+        if (!parsedPort) {
+            printf("[MqttManager]readStoredConfig failed to parse port %s\n", portStr.c_str());
             return {};
         }
+        cfg.port = *parsedPort;
     }
     else
     {

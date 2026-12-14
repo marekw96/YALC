@@ -1,4 +1,5 @@
 #include "LedsConfiguration.hpp"
+#include "converts.hpp"
 
 namespace {
 
@@ -20,11 +21,11 @@ constexpr std::array<ColorConfigMapping, 6> kColorConfigMappings{{
 void parsePinLine(const std::string& line, LedConfig& out)
 {
     auto splitPoint = line.find(",");
-    if(splitPoint == std::string::npos){
-        out.length = std::stoi(line);
+    auto lengthStr = std::string_view(line).substr(0, splitPoint);
+    if(auto parsed = to_uint32(lengthStr)) {
+        out.length = *parsed;
     }
-    else{
-        out.length = std::stoi(line);
+    if(splitPoint != std::string::npos){
         out.colorConfig = parseColorConfig(line.substr(splitPoint + 1), LedColorConfig::RGB);
     }
 }

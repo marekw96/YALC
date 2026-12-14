@@ -42,6 +42,7 @@ add_subdirectory("system/raspberry_pico_w/littlefs-lib")
 add_library(jsmn INTERFACE)
 target_include_directories(jsmn INTERFACE "${CMAKE_CURRENT_LIST_DIR}/jsmn")
 
+list(APPEND "RPI_PICO_W_SRC" "system/common/converts.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/main.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/Time.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/ws2812/ws2812.cpp")

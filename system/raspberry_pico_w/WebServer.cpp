@@ -1,4 +1,5 @@
 #include "WebServer.hpp"
+#include "converts.hpp"
 #include "lwipopts.h"
 #include <cctype>
 
@@ -435,10 +436,10 @@ static ParseProgress parsePOST(char* data, uint32_t size, Request& request) {
 
     for(const auto& header: request.headers) {
         if(equalsIgnoreCase(header.name, "Content-Length")) {
-            int parsedLength = std::atoi(header.value.c_str());
-            if(parsedLength < 0)
+            auto parsedLength = to_uint32(header.value);
+            if(!parsedLength)
                 return {ParseResult::ERROR, 0};
-            contentLength = static_cast<uint32_t>(parsedLength);
+            contentLength = *parsedLength;
             break;
         }
     }

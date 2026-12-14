@@ -12,6 +12,7 @@ include_directories("system/linux")
 
 find_package(SFML 2.5 COMPONENTS graphics REQUIRED)
 
+list(APPEND "LINUX_SRC" "system/common/converts.cpp")
 list(APPEND "LINUX_SRC" "system/linux/Time.cpp")
 list(APPEND "LINUX_SRC" "system/linux/Socket.cpp")
 list(APPEND "LINUX_SRC" "system/linux/SFMLDisplay.cpp")
