@@ -155,14 +155,15 @@ bool EffectsManager::addNewEffect(const std::string &code)
         return false;
     }
 
-    struct InspectorDisplay {
+    struct InspectorDisplay
+    {
         uint64_t count = 100;
         uint64_t ledsCount() const { return count; }
         void setPixel(uint32_t, uint8_t, uint8_t, uint8_t) {}
     };
 
-    InspectorDisplay inspectorDisplay{ app.display ? app.display->ledsCount() : 100 };
-    auto inspectorVm = std::make_unique<AnimationEngine<InspectorDisplay, 24 * 1024>>(inspectorDisplay);
+    InspectorDisplay inspectorDisplay{ app.display->ledsCount() };
+    auto inspectorVm = std::make_unique<AnimationEngine<InspectorDisplay, 32 * 1024>>(inspectorDisplay);
     inspectorVm->init();
     inspectorVm->createAnimation(code);
     auto name = inspectorVm->getModuleName();
