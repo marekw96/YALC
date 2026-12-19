@@ -9,7 +9,6 @@
 #include "hardware/watchdog.h"
 #include "lwip/ip4_addr.h"
 #include "lwip/netif.h"
-#include "lwip/timeouts.h"
 #include "pico/cyw43_arch.h"
 #include "pico/stdio.h"
 #include "pico/stdlib.h"
@@ -29,8 +28,7 @@
 namespace {
 
 constexpr size_t MAX_LINE_LENGTH = 512;
-constexpr uint64_t LED_BLINK_INTERVAL_MS = 500;
-constexpr uint64_t LED_TEST_BLINK_INTERVAL_MS = 150;
+constexpr size_t MAX_BYTES_PER_POLL = 128;
 constexpr uint32_t DEFAULT_WIFI_TEST_TIMEOUT_MS = 30000;
 constexpr uint32_t MIN_WIFI_TEST_TIMEOUT_MS = 3000;
 constexpr uint32_t MAX_WIFI_TEST_TIMEOUT_MS = 30000;
@@ -394,11 +392,118 @@ FieldLookupResult findObjectUIntField(
     return FieldLookupResult::MISSING;
 }
 
-void handlePing() {
+} // namespace
+
+WebSerialConfig::WebSerialConfig(Application& app, InternetManager& internet)
+    : app(app), internet(internet)
+{
+    lineBuffer.reserve(MAX_LINE_LENGTH);
+}
+
+void WebSerialConfig::periodic() {
+    pollWifiTest();
+    pollSerialInput();
+}
+
+void WebSerialConfig::pollSerialInput() {
+    size_t processedBytes = 0;
+    int ch = PICO_ERROR_TIMEOUT;
+    while (processedBytes < MAX_BYTES_PER_POLL && (ch = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
+        ++processedBytes;
+        const char c = static_cast<char>(ch);
+        if (c == '\r') {
+            continue;
+        }
+        if (c == '\n') {
+            if (discardUntilNewline) {
+                discardUntilNewline = false;
+                lineBuffer.clear();
+                continue;
+            }
+            processLine(lineBuffer);
+            lineBuffer.clear();
+            // Handle at most one command per main loop iteration to keep frame timing smooth.
+            break;
+        }
+
+        if (discardUntilNewline) {
+            continue;
+        }
+
+        if (lineBuffer.size() >= MAX_LINE_LENGTH) {
+            lineBuffer.clear();
+            discardUntilNewline = true;
+            sendError("line too long");
+            break;
+        }
+
+        lineBuffer.push_back(c);
+    }
+}
+
+void WebSerialConfig::restoreAfterFailedTest(NetworkType savedMode) {
+    if (savedMode == NetworkType::ACCESS_POINT) {
+        internet.enableAPMode();
+    } else {
+        internet.disconnectSTAForTest();
+    }
+}
+
+void WebSerialConfig::pollWifiTest() {
+    if (!wifiTest.active) {
+        return;
+    }
+
+    const int status = internet.pollSTALink();
+    if (status == CYW43_LINK_UP) {
+        const std::string ip = (netif_default != nullptr)
+            ? ip4addr_ntoa(netif_ip4_addr(netif_default))
+            : "";
+        const std::string testedSsid = std::move(wifiTest.testedSsid);
+        const NetworkType savedMode = wifiTest.savedMode;
+        wifiTest = WifiTestState{};
+
+        // Restore logical mode without tearing down the active test link or touching flash.
+        internet.setPrefferedNetworkType(savedMode);
+
+        std::string resp = "{\"status\":\"ok\",\"msg\":\"connected\",\"ssid\":\"";
+        resp += escapeJson(testedSsid);
+        resp += "\",\"ip\":\"";
+        resp += escapeJson(ip);
+        resp += "\"}";
+        sendJsonLine(resp);
+        return;
+    }
+
+    if (status < 0) {
+        const NetworkType savedMode = wifiTest.savedMode;
+        wifiTest = WifiTestState{};
+        restoreAfterFailedTest(savedMode);
+
+        if (status == CYW43_LINK_BADAUTH) {
+            sendError("bad auth (wrong password or security mode)");
+        } else if (status == CYW43_LINK_NONET) {
+            sendError("network not found (SSID out of range)");
+        } else {
+            sendError("connection failed");
+        }
+        return;
+    }
+
+    TimePoint now = Time{}.current();
+    if ((now - wifiTest.start).asMiliseconds() >= wifiTest.timeoutMs) {
+        const NetworkType savedMode = wifiTest.savedMode;
+        wifiTest = WifiTestState{};
+        restoreAfterFailedTest(savedMode);
+        sendError("timeout waiting for Wi-Fi connection or DHCP IP");
+    }
+}
+
+void WebSerialConfig::handlePing() {
     sendJsonLine("{\"status\":\"ok\",\"mode\":\"config\",\"device\":\"YALC\"}");
 }
 
-void handleGetWifi(Application& app, InternetManager& internet) {
+void WebSerialConfig::handleGetWifi() {
     const std::string staPasswd = app.storage->read_string("cfg/sta_passwd");
     const bool staHasPasswd = !staPasswd.empty();
     const bool apHasPasswd = !internet.getAPPassword().empty();
@@ -422,7 +527,12 @@ void handleGetWifi(Application& app, InternetManager& internet) {
     sendJsonLine(resp);
 }
 
-void handleSetWifi(std::string_view json, const std::vector<jsmntok_t>& tokens, Application& app, InternetManager& internet) {
+void WebSerialConfig::handleSetWifi(std::string_view json, const std::vector<jsmntok_t>& tokens) {
+    if (wifiTest.active) {
+        sendError("wifi test in progress");
+        return;
+    }
+
     std::string wifiModeStr;
     const auto wifiModeRes = findObjectStringField(json, tokens, "wifi_mode", wifiModeStr);
     if (wifiModeRes == FieldLookupResult::INVALID) {
@@ -575,13 +685,17 @@ void handleSetWifi(std::string_view json, const std::vector<jsmntok_t>& tokens, 
     }
     if (targetMode) {
         internet.changeNetworkType(*targetMode);
-        internet.setPrefferedNetworkType(*targetMode);
     }
 
     sendJsonLine("{\"status\":\"ok\",\"msg\":\"saved\"}");
 }
 
-void handleTestWifi(std::string_view json, const std::vector<jsmntok_t>& tokens, InternetManager& internet) {
+void WebSerialConfig::handleTestWifi(std::string_view json, const std::vector<jsmntok_t>& tokens) {
+    if (wifiTest.active) {
+        sendError("wifi test already in progress");
+        return;
+    }
+
     if (internet.getSTAName().empty()) {
         sendError("no STA SSID saved");
         return;
@@ -607,83 +721,27 @@ void handleTestWifi(std::string_view json, const std::vector<jsmntok_t>& tokens,
     internet.disconnectSTAForTest();
 
     if (!internet.connectToSTA()) {
-        internet.disconnectSTAForTest();
-        internet.setPrefferedNetworkType(savedMode);
+        restoreAfterFailedTest(savedMode);
         sendError("failed to start STA connection");
         return;
     }
 
-    Time time;
-    const TimePoint start = time.current();
-    TimePoint lastBlink = start;
-    bool ledState = true;
-    cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, ledState);
-
-    while (true) {
-        cyw43_arch_poll();
-        sys_check_timeouts();
-        sys_check_timeouts();
-
-        TimePoint now = time.current();
-        if ((now - lastBlink).asMiliseconds() >= LED_TEST_BLINK_INTERVAL_MS) {
-            ledState = !ledState;
-            cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, ledState);
-            lastBlink = now;
-        }
-
-        const int status = internet.pollSTALink();
-        if (status == CYW43_LINK_UP) {
-            const std::string ip = (netif_default != nullptr)
-                ? ip4addr_ntoa(netif_ip4_addr(netif_default))
-                : "";
-            internet.setPrefferedNetworkType(savedMode);
-
-            std::string resp = "{\"status\":\"ok\",\"msg\":\"connected\",\"ssid\":\"";
-            resp += escapeJson(testedSsid);
-            resp += "\",\"ip\":\"";
-            resp += escapeJson(ip);
-            resp += "\"}";
-            sendJsonLine(resp);
-            return;
-        }
-
-        if (status < 0) {
-            internet.disconnectSTAForTest();
-            internet.setPrefferedNetworkType(savedMode);
-            if (status == CYW43_LINK_BADAUTH) {
-                sendError("bad auth (wrong password or security mode)");
-            } else if (status == CYW43_LINK_NONET) {
-                sendError("network not found (SSID out of range)");
-            } else {
-                sendError("connection failed");
-            }
-            return;
-        }
-
-        if ((now - start).asMiliseconds() >= timeoutMs) {
-            internet.disconnectSTAForTest();
-            internet.setPrefferedNetworkType(savedMode);
-            sendError("timeout waiting for Wi-Fi connection or DHCP IP");
-            return;
-        }
-
-        sleep_ms(10);
-    }
+    wifiTest.active = true;
+    wifiTest.savedMode = savedMode;
+    wifiTest.testedSsid = testedSsid;
+    wifiTest.start = Time{}.current();
+    wifiTest.timeoutMs = timeoutMs;
 }
 
-void handleReboot() {
+void WebSerialConfig::handleReboot() {
+    wifiTest = WifiTestState{};
     sendJsonLine("{\"status\":\"ok\",\"msg\":\"rebooting\"}");
     stdio_flush();
-    sleep_ms(50);
+    app.shouldBeRebooted = true;
     watchdog_reboot(0, SRAM_END, WATCHDOG_REBOOT_DELAY_MS);
-    while (true) {
-        cyw43_arch_poll();
-        sys_check_timeouts();
-        sleep_ms(10);
-    }
 }
 
-void processLine(std::string_view line, Application& app, InternetManager& internet) {
+void WebSerialConfig::processLine(std::string_view line) {
     bool allWhitespace = true;
     for (char c : line) {
         if (!isWhitespace(c)) {
@@ -710,72 +768,14 @@ void processLine(std::string_view line, Application& app, InternetManager& inter
     if (cmd == "ping") {
         handlePing();
     } else if (cmd == "get_wifi") {
-        handleGetWifi(app, internet);
+        handleGetWifi();
     } else if (cmd == "set_wifi") {
-        handleSetWifi(line, tokens, app, internet);
+        handleSetWifi(line, tokens);
     } else if (cmd == "test_wifi") {
-        handleTestWifi(line, tokens, internet);
+        handleTestWifi(line, tokens);
     } else if (cmd == "reboot") {
         handleReboot();
     } else {
         sendError("unknown command");
-    }
-}
-
-} // namespace
-
-void runWebSerialConfigMode(Application& app, InternetManager& internet) {
-    Time time;
-    TimePoint lastBlink = time.current();
-    bool ledState = true;
-    cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, ledState);
-
-    std::string lineBuffer;
-    lineBuffer.reserve(MAX_LINE_LENGTH);
-    bool discardUntilNewline = false;
-
-    while (true) {
-        cyw43_arch_poll();
-        sys_check_timeouts();
-
-        TimePoint now = time.current();
-        if ((now - lastBlink).asMiliseconds() >= LED_BLINK_INTERVAL_MS) {
-            ledState = !ledState;
-            cyw43_arch_gpio_put(CYW43_WL_GPIO_LED_PIN, ledState);
-            lastBlink = now;
-        }
-
-        int ch = PICO_ERROR_TIMEOUT;
-        while ((ch = getchar_timeout_us(0)) != PICO_ERROR_TIMEOUT) {
-            const char c = static_cast<char>(ch);
-            if (c == '\r') {
-                continue;
-            }
-            if (c == '\n') {
-                if (discardUntilNewline) {
-                    discardUntilNewline = false;
-                    lineBuffer.clear();
-                    continue;
-                }
-                processLine(lineBuffer, app, internet);
-                lineBuffer.clear();
-                continue;
-            }
-
-            if (discardUntilNewline) {
-                continue;
-            }
-
-            if (lineBuffer.size() >= MAX_LINE_LENGTH) {
-                lineBuffer.clear();
-                discardUntilNewline = true;
-                sendError("line too long");
-                continue;
-            }
-
-            lineBuffer.push_back(c);
-        }
-
-        sleep_ms(1);
     }
 }

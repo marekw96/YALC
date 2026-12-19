@@ -60,6 +60,7 @@ void core_with_non_rt_stuff() {
     Time time;
     InternetManager internet(application);
     WebServer webServer;
+    WebSerialConfig webSerialConfig(application, internet);
     LedsConfiguration ledsConfiguration(application);
     InputManager inputManager(application);
     MqttManager mqttManager(application);
@@ -130,6 +131,7 @@ void core_with_non_rt_stuff() {
         auto diff = time.current() - current;
         current = time.current();
         internet.periodic();
+        webSerialConfig.periodic();
 
         if(application.isAnimationEnabled)
         {
@@ -192,28 +194,8 @@ void initStorage(Storage& storage) {
     }
 }
 
-constexpr uint CONFIG_MODE_GPIO = 8;
-
 int main() {
     stdio_init_all();
-
-    gpio_init(CONFIG_MODE_GPIO);
-    gpio_set_dir(CONFIG_MODE_GPIO, GPIO_IN);
-    gpio_pull_down(CONFIG_MODE_GPIO);
-    sleep_ms(20);
-    const bool configMode = gpio_get(CONFIG_MODE_GPIO);
-
-    if(configMode) {
-        Storage storage;
-        initStorage(storage);
-
-        InternetManager internet(application);
-        application.internetManager = &internet;
-        internet.init();
-
-        runWebSerialConfigMode(application, internet);
-        return 0;
-    }
 
     delayStartup();
 

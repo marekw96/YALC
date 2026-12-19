@@ -103,6 +103,7 @@ void InternetManager::setPrefferedNetworkType(NetworkType type)
 {
     printf("[InternetManager]setPrefferedNetworkType %s\n", to_char(type));
     prefferedType = type;
+    requestedNetworkType = type;
 }
 
 void InternetManager::changeNetworkType(NetworkType type)
