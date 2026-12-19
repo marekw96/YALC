@@ -2,38 +2,29 @@
 
 extern "C" {
     #include "port/micropython_embed.h"
-
-    extern void* display_obj;
-    extern void* python_engine_obj;
-    extern void (*func_to_set_pixel)(int id, int r, int g, int b);
-    extern int (*func_to_get_numer_of_pixels)(void);
-    extern void (*func_get_module_name)(const char* str);
-    extern void (*func_register_color_parameter)(const char* name, const char* def);
-    extern void (*func_register_input)(const char* name, int type);
-
-    void set_pixel_id_r_g_b(int id , int r , int g, int b);
-    int get_number_of_pixels();
-    void set_module_name(const char* str);
-    void register_color_parameter(const char* name, const char* defaultValue);
-    void register_input(const char* name, int type);
+    #include "py_implementation/embed_micropython/modules/leds/YALC_VMHooks.h"
 }
 #include "../pythonAnimations/YALCAnimation.py.hpp"
 #include "Time.hpp"
+#include <cstddef>
+#include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 #include "../pythonAnimations/Parameter.hpp"
 
-static char heap[32 * 1024];
-
-template <typename Display>
+template <typename Display, size_t HeapSize = 32 * 1024>
 class AnimationEngine {
     public:
         AnimationEngine(Display& display)
             : display(display)
+            , stackTop(__builtin_frame_address(0))
         {
-            display_obj = &display;
-            python_engine_obj = this;
+            initHooks();
         }
+
+        AnimationEngine(const AnimationEngine&) = delete;
+        AnimationEngine& operator=(const AnimationEngine&) = delete;
 
         ~AnimationEngine() {
             deinit();
@@ -41,25 +32,27 @@ class AnimationEngine {
 
         void deinit() {
             if(initDone) {
-                mp_embed_deinit();
+                mp_embed_deinit_ctx(vmCtx.get());
                 initDone = false;
             }
         }
 
         void init(){
-            printf("[AnimationEngine]heap size %d\n", sizeof(heap));
+            printf("[AnimationEngine]heap size %zu\n", HeapSize);
             if(initDone) {
                 return;
             }
-            for(int i = 0; i < sizeof(heap); ++i) heap[i] = 0;
+            if(!vmCtx) {
+                vmCtx = std::make_unique<mp_embed_ctx_t>();
+            }
+            if(!heap) {
+                heap = std::make_unique<char[]>(HeapSize);
+            }
+            std::memset(heap.get(), 0, HeapSize);
 
-            mp_embed_init(&heap[0], sizeof(heap));
+            mp_embed_init_ctx(vmCtx.get(), heap.get(), HeapSize, stackTop);
+            mp_embed_set_user_data(vmCtx.get(), &hooks);
 
-            bindGetNumberOfPixels();
-            bindSetPixelColorRGB();
-            bindGetModuleName();
-            bindRegisterColorParameter();
-            bindRegisterInput();
             execYALCAnimationBaseClass();
 
             initDone = true;
@@ -105,7 +98,6 @@ class AnimationEngine {
 
         void handleInput(const std::string& name, const std::string& value){
             std::string cmd = std::string("currentAnimation.handleInput('") + name + "', " + value + ")";
-            //printf("handleInput %s\n", cmd.c_str());
             this->exec(cmd);
         }
 
@@ -141,38 +133,22 @@ class AnimationEngine {
 
     private:
 
-        void bindGetNumberOfPixels() {
-            func_to_get_numer_of_pixels = []() -> int {
-                Display* display = reinterpret_cast<Display*>(display_obj);
-                return static_cast<int>(display->ledsCount());
+        void initHooks() {
+            hooks.engine = this;
+            hooks.get_number_of_pixels = [](void* eng) -> int {
+                return static_cast<int>(static_cast<AnimationEngine*>(eng)->display.ledsCount());
             };
-        }
-
-        void bindGetModuleName() {
-            func_get_module_name = [](const char* name) -> void {
-                AnimationEngine<Display>* ae = reinterpret_cast<AnimationEngine<Display>*>(python_engine_obj);
-                ae->_setModuleName(name);
+            hooks.set_module_name = [](void* eng, const char* name) -> void {
+                static_cast<AnimationEngine*>(eng)->_setModuleName(name);
             };
-        }
-
-        void bindRegisterColorParameter() {
-            func_register_color_parameter = [](const char* name, const char* defaultValue) -> void {
-                AnimationEngine<Display>* ae = reinterpret_cast<AnimationEngine<Display>*>(python_engine_obj);
-                ae->_addColorParameter(name, defaultValue);
+            hooks.register_color_parameter = [](void* eng, const char* name, const char* defaultValue) -> void {
+                static_cast<AnimationEngine*>(eng)->_addColorParameter(name, defaultValue);
             };
-        }
-
-        void bindSetPixelColorRGB() {
-            func_to_set_pixel = [](int id, int r, int g, int b) -> void {
-                Display* display = reinterpret_cast<Display*>(display_obj);
-                display->setPixel(id, r,g,b);
+            hooks.set_pixel = [](void* eng, int id, int r, int g, int b) -> void {
+                static_cast<AnimationEngine*>(eng)->display.setPixel(id, r, g, b);
             };
-        }
-
-        void bindRegisterInput() {
-            func_register_input = [](const char* name, int type) -> void {
-                AnimationEngine<Display>* ae = reinterpret_cast<AnimationEngine<Display>*>(python_engine_obj);
-                ae->_addInput(name, type);
+            hooks.register_input = [](void* eng, const char* name, int type) -> void {
+                static_cast<AnimationEngine*>(eng)->_addInput(name, type);
             };
         }
 
@@ -181,12 +157,16 @@ class AnimationEngine {
         }
 
         void exec(const std::string& code) {
-            mp_embed_exec_str(code.c_str());
+            mp_embed_exec_str_ctx(vmCtx.get(), code.c_str());
         }
 
 
         Display& display;
+        void* stackTop = nullptr;
         bool initDone = false;
+        std::unique_ptr<char[]> heap;
+        std::unique_ptr<mp_embed_ctx_t> vmCtx;
+        YALC_VMHooks hooks{};
         std::string moduleName;
         std::vector<ParameterDescription> parameters;
         std::vector<InputDescription> inputs;
