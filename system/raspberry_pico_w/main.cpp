@@ -143,6 +143,7 @@ void core_with_non_rt_stuff() {
             code = application.effectsManager->getEffectCode(application.effectsManager->getSelectedEffectId());
             vm.changeAnimation(code);
             application.effectsManager->restartedEffects();
+            mqttManager.publishSelectedAnimation();
             printf("Main effect restarted\n");
         }
 

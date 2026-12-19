@@ -133,6 +133,9 @@ void MqttHaSettingsPage::handleSendHaDiscovery(const Request &request, Response 
         case HaSendDiscoveryStatus::NOT_CONNECTED_TO_MQTT:
             response.write("<strong>Unable to send discovery message because mqtt server is not connected<br /><br /></strong>");
             break;
+        case HaSendDiscoveryStatus::BUFFER_TOO_SMALL:
+            response.write("<strong>Unable to send discovery message because ring buffer is too small<br /><br /></strong>");
+            break;
     }
 }
 
