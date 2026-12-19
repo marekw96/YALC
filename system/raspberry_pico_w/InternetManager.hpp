@@ -89,6 +89,8 @@ public:
     const std::string& getAPName();
     const std::string& getAPPassword();
     NetworkAuth getAPPAuth();
+
+    std::string getIpAddress() const;
 private:
     Application& app;
     netif _netif;

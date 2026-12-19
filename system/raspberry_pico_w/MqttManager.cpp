@@ -12,6 +12,7 @@
 #include <vector>
 #include "InternetManager.hpp"
 #include "converts.hpp"
+#include "BuildInfo.hpp"
 
 namespace {
 bool ends_with(std::string_view text, std::string_view needle){
@@ -469,20 +470,21 @@ std::string MqttManager::prepareDiscoveryMessageLight() const
 {
     std::stringstream str;
     str << "{";
-    str << "\"name\": \"Light\",";
-    str << "\"unique_id\": \"" << config.device_name << "_light\",";
-    str << "\"schema\": \"json\",";
-    str << "\"command_topic\": \"yalc/" << config.device_name << "/lamp/set\",";
-    str << "\"state_topic\": \"yalc/" << config.device_name << "/lamp/state\",";
-    str << "\"availability_topic\": \"yalc/" << config.device_name << "/status\",";
-    str << "\"brightness\": true,";
-    str << "\"brightness_scale\": 100,";
-    str << "\"device\":{";
-        str << "\"identifiers\": [\"" << config.device_name << "\"],";
-        str << "\"name\": \"YALC\",";
-        str << "\"manufacturer\": \"marekw96\",";
-        str << "\"model\": \"RPi pico w\",";
-        str << "\"sw_version\": \"0.0.1\"";
+    str << "\"name\":\"Light\",";
+    str << "\"uniq_id\":\"" << config.device_name << "_light\",";
+    str << "\"schema\":\"json\",";
+    str << "\"cmd_t\":\"yalc/" << config.device_name << "/lamp/set\",";
+    str << "\"stat_t\":\"yalc/" << config.device_name << "/lamp/state\",";
+    str << "\"avty_t\":\"yalc/" << config.device_name << "/status\",";
+    str << "\"brightness\":true,";
+    str << "\"bri_scl\":100,";
+    str << "\"dev\":{";
+        str << "\"ids\":[\"" << config.device_name << "\"],";
+        str << "\"name\":\"YALC\",";
+        str << "\"mf\":\"marekw96\",";
+        str << "\"mdl\":\"RPi pico w\",";
+        str << "\"sw\":\"" << BuildInfo::GIT_TAG << "\",";
+        str << "\"cu\":\"http://" << app.internetManager->getIpAddress() << "\"";
         str << "}";
     str << "}";
     return str.str();
