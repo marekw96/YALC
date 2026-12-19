@@ -1,5 +1,6 @@
 #include "EffectsManager.hpp"
 #include "converts.hpp"
+#include <memory>
 
 #include "../pythonAnimations/MyAnimation.py.hpp"
 #include "../pythonAnimations/FallingStar.py.hpp"
@@ -154,9 +155,17 @@ bool EffectsManager::addNewEffect(const std::string &code)
         return false;
     }
 
-    //Change animation is a hack to get code of new added python module to be running in python execution. There is no easy way to get duplicate python engine
-    app.animationEngine->changeAnimation(code);
-    auto name = app.animationEngine->getModuleName();
+    struct InspectorDisplay {
+        uint64_t count = 100;
+        uint64_t ledsCount() const { return count; }
+        void setPixel(uint32_t, uint8_t, uint8_t, uint8_t) {}
+    };
+
+    InspectorDisplay inspectorDisplay{ app.display ? app.display->ledsCount() : 100 };
+    auto inspectorVm = std::make_unique<AnimationEngine<InspectorDisplay, 24 * 1024>>(inspectorDisplay);
+    inspectorVm->init();
+    inspectorVm->createAnimation(code);
+    auto name = inspectorVm->getModuleName();
 
     auto pathName = path + "/name";
     if(!app.storage->store(pathName.c_str(), name)) {
@@ -164,14 +173,14 @@ bool EffectsManager::addNewEffect(const std::string &code)
         return false;
     }
 
-    auto parameters = app.animationEngine->getParameters();
+    auto parameters = inspectorVm->getParameters();
     auto paramName = path + "/params";
     if(!storeParameters(paramName.c_str(), parameters)){
         printf("[EffectsManager] failed to store effect parameters\n");
         return false;
     }
 
-    auto inputs = app.animationEngine->getInputs();
+    auto inputs = inspectorVm->getInputs();
     printf("[EffectsManager][addNewEffect] %s has inputs %d\n", name.c_str(), inputs.size());
     std::vector<InputConnection> effectInputs;
     auto inputsFileName = path + "/inputs";
@@ -185,8 +194,6 @@ bool EffectsManager::addNewEffect(const std::string &code)
         printf("[EffectsManager] failed to store effect inputs\n");
         return false;
     }
-
-    app.effectsManager->reloadCurrentEffect();
 
     app.storage->store("cfg/ef_last_reg", id);
     lastRegisteredId = id;
