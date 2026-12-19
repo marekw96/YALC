@@ -293,6 +293,9 @@ void MqttManager::periodic()
                 if(ends_with(cmd.topic, "lamp/set")){
                     handleOnOff(cmd.payload);
                 }
+                else if(ends_with(cmd.topic, "eff/set")){
+                    handleChangeEffect(cmd.payload);
+                }
             }
 
             receivedCommands.clear();
@@ -309,6 +312,9 @@ void MqttManager::connection_callback(mqtt_connection_status_t newStatus)
         mqtt_set_inpub_callback(mqtt, mqtt_incoming_publish_callback, mqtt_incoming_data_callback, this);
 
         auto topic = std::string("yalc/") + config.device_name + "/lamp/set";
+        mqtt_subscribe(mqtt, topic.c_str(), 1, nullptr, nullptr);
+
+        topic = std::string("yalc/") + config.device_name + "/eff/set";
         mqtt_subscribe(mqtt, topic.c_str(), 1, nullptr, nullptr);
 
         auto topic_online = std::string("yalc/") + config.device_name + "/status";
@@ -586,6 +592,26 @@ void MqttManager::handleOnOff(std::string_view payload)
         }
         app.enableAnimation(app);
     }
+}
+
+void MqttManager::handleChangeEffect(std::string_view payload)
+{
+    auto dot = payload.find('.');
+    if(dot == std::string_view::npos)
+    {
+        printf("[MqttManager]handleChangeEffect no dot in payload\n");
+        return;
+    }
+
+    auto id_part = payload.substr(0, dot);
+    auto id = to_uint32(id_part);
+    if(!id)
+    {
+        printf("[MqttManager]handleChangeEffect no id in payload\n");
+        return;
+    }
+
+    app.effectsManager->selectEffect(*id);
 }
 
 void MqttManager::disconnect()

@@ -116,6 +116,7 @@ private:
     std::string prepareDiscoveryMessageLight() const;
     std::string prepareAnimationsListMessage() const;
     void handleOnOff(std::string_view payload);
+    void handleChangeEffect(std::string_view payload);
     void disconnect();
 };
 
