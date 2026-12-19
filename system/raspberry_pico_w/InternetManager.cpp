@@ -323,3 +323,9 @@ void InternetManager::periodic()
         }
     }
 }
+
+
+std::string InternetManager::getIpAddress() const
+{
+    return std::string(ip4addr_ntoa(netif_ip4_addr(netif_default)));
+}

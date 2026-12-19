@@ -34,7 +34,8 @@ enum MqttStatus {
 enum HaSendDiscoveryStatus {
     OK,
     NOT_CONNECTED_TO_MQTT,
-    FAILED_WHILE_SENDING
+    FAILED_WHILE_SENDING,
+    BUFFER_TOO_SMALL
 };
 
 static inline const char* to_str(MqttStatus status)
@@ -96,6 +97,8 @@ public:
 
     void publishDisabled();
     void publishEnabled();
+    HaSendDiscoveryStatus publishAnimationsList();
+    void publishSelectedAnimation();
 
 private:
     Application& app;
@@ -111,7 +114,9 @@ private:
     void storeConfig();
     MqttConfig readStoredConfig();
     std::string prepareDiscoveryMessageLight() const;
+    std::string prepareAnimationsListMessage() const;
     void handleOnOff(std::string_view payload);
+    void handleChangeEffect(std::string_view payload);
     void disconnect();
 };
 

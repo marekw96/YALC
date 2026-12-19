@@ -12,6 +12,8 @@
 #include <vector>
 #include "InternetManager.hpp"
 #include "converts.hpp"
+#include "BuildInfo.hpp"
+#include "EffectsManager.hpp"
 
 namespace {
 bool ends_with(std::string_view text, std::string_view needle){
@@ -236,6 +238,8 @@ HaSendDiscoveryStatus MqttManager::sendHomeAssistantDiscovery()
     if(status == MqttStatus::CONNECTED)
     {
         auto discovery = prepareDiscoveryMessageLight();
+        if(discovery.size() >= MQTT_OUTPUT_RINGBUF_SIZE)
+            return HaSendDiscoveryStatus::BUFFER_TOO_SMALL;
         auto topic = std::string("homeassistant/light/") + config.device_name + "/config";
         auto err = mqtt_publish(mqtt, topic.c_str(), discovery.c_str(), discovery.size(), 1, 1, nullptr, this);
         if(err != ERR_OK)
@@ -246,7 +250,7 @@ HaSendDiscoveryStatus MqttManager::sendHomeAssistantDiscovery()
         else
         {
             printf("[MqttManager]sendHomeAssistantDiscovery %s onto %s\n", discovery.c_str(), topic.c_str());
-            return HaSendDiscoveryStatus::OK;
+            return publishAnimationsList();
         }
     }
     else
@@ -289,6 +293,9 @@ void MqttManager::periodic()
                 if(ends_with(cmd.topic, "lamp/set")){
                     handleOnOff(cmd.payload);
                 }
+                else if(ends_with(cmd.topic, "eff/set")){
+                    handleChangeEffect(cmd.payload);
+                }
             }
 
             receivedCommands.clear();
@@ -307,6 +314,9 @@ void MqttManager::connection_callback(mqtt_connection_status_t newStatus)
         auto topic = std::string("yalc/") + config.device_name + "/lamp/set";
         mqtt_subscribe(mqtt, topic.c_str(), 1, nullptr, nullptr);
 
+        topic = std::string("yalc/") + config.device_name + "/eff/set";
+        mqtt_subscribe(mqtt, topic.c_str(), 1, nullptr, nullptr);
+
         auto topic_online = std::string("yalc/") + config.device_name + "/status";
         auto err = mqtt_publish(mqtt, topic_online.c_str(), "online", strlen("online"), 1, 1, nullptr, nullptr);
         if(err != ERR_OK)
@@ -318,6 +328,8 @@ void MqttManager::connection_callback(mqtt_connection_status_t newStatus)
             publishEnabled();
         else
             publishDisabled();
+
+        publishSelectedAnimation();
     }
     else {
         switch(newStatus){
@@ -397,6 +409,47 @@ void MqttManager::publishEnabled()
     }
 }
 
+HaSendDiscoveryStatus MqttManager::publishAnimationsList()
+{
+    if(status == MqttStatus::CONNECTED)
+    {
+        auto discovery = prepareAnimationsListMessage();
+        if(discovery.size() >= MQTT_OUTPUT_RINGBUF_SIZE)
+            return HaSendDiscoveryStatus::BUFFER_TOO_SMALL;
+
+        auto topic = std::string("homeassistant/select/") + config.device_name + "/config";
+        auto err = mqtt_publish(mqtt, topic.c_str(), discovery.c_str(), discovery.size(), 1, 1, nullptr, this);
+        if(err != ERR_OK)
+        {
+            printf("[MqttManager]publishAnimantionsList failed to mqtt_publish\n");
+            return HaSendDiscoveryStatus::FAILED_WHILE_SENDING;
+        }
+        else
+        {
+            printf("[MqttManager]publishAnimantionsList %s onto %s\n", discovery.c_str(), topic.c_str());
+            return HaSendDiscoveryStatus::OK;
+        }
+    }
+    else
+    {
+        return HaSendDiscoveryStatus::NOT_CONNECTED_TO_MQTT;
+    }
+}
+
+void MqttManager::publishSelectedAnimation()
+{
+    if(getStatus() == MqttStatus::CONNECTED)
+    {
+        auto topic_online = std::string("yalc/") + config.device_name + "/eff/state";
+        auto selectedAnimationId = app.effectsManager->getSelectedEffectId();
+        const auto& animationInfo = app.effectsManager->getEffectDescription(selectedAnimationId);
+        std::string payload = std::to_string(selectedAnimationId) + "." + animationInfo.name;
+        auto err = mqtt_publish(mqtt, topic_online.c_str(), payload.c_str(), payload.size(), 1, 1, nullptr, nullptr);
+
+        printf("[MqttManager]publishSelectedAnimation\n");
+    }
+}
+
 void MqttManager::storeConfig()
 {
     std::stringstream str;
@@ -465,24 +518,52 @@ MqttConfig MqttManager::readStoredConfig()
     return cfg;
 }
 
+std::string MqttManager::prepareAnimationsListMessage() const
+{
+    std::stringstream str;
+    str << "{";
+    str << "\"~\":\"yalc/" << config.device_name << "/eff\",";
+    str << "\"name\":\"Animation\",";
+    str << "\"uniq_id\":\"" << config.device_name << "_eff\",";
+    str << "\"cmd_t\":\"~/set\",";
+    str << "\"stat_t\":\"~/state\",";
+    str << "\"avty_t\":\"yalc/" << config.device_name << "/status\",";
+    str << "\"ops\":[";
+    auto effects = app.effectsManager->getListOfEffects();
+    for(auto id = 0u; id < effects.size(); ++id)
+    {
+        str << "\"" << effects[id].id << "." << effects[id].name << "\"";
+        if(id < effects.size() -1)
+            str << ",";
+    }
+    str << "],";
+    str << "\"dev\":{";
+        str << "\"ids\":[\"" << config.device_name << "\"]";
+        str << "}";
+    str << "}";
+
+    return str.str();
+}
+
 std::string MqttManager::prepareDiscoveryMessageLight() const
 {
     std::stringstream str;
     str << "{";
-    str << "\"name\": \"Light\",";
-    str << "\"unique_id\": \"" << config.device_name << "_light\",";
-    str << "\"schema\": \"json\",";
-    str << "\"command_topic\": \"yalc/" << config.device_name << "/lamp/set\",";
-    str << "\"state_topic\": \"yalc/" << config.device_name << "/lamp/state\",";
-    str << "\"availability_topic\": \"yalc/" << config.device_name << "/status\",";
-    str << "\"brightness\": true,";
-    str << "\"brightness_scale\": 100,";
-    str << "\"device\":{";
-        str << "\"identifiers\": [\"" << config.device_name << "\"],";
-        str << "\"name\": \"YALC\",";
-        str << "\"manufacturer\": \"marekw96\",";
-        str << "\"model\": \"RPi pico w\",";
-        str << "\"sw_version\": \"0.0.1\"";
+    str << "\"name\":\"Light\",";
+    str << "\"uniq_id\":\"" << config.device_name << "_light\",";
+    str << "\"schema\":\"json\",";
+    str << "\"cmd_t\":\"yalc/" << config.device_name << "/lamp/set\",";
+    str << "\"stat_t\":\"yalc/" << config.device_name << "/lamp/state\",";
+    str << "\"avty_t\":\"yalc/" << config.device_name << "/status\",";
+    str << "\"brightness\":true,";
+    str << "\"bri_scl\":100,";
+    str << "\"dev\":{";
+        str << "\"ids\":[\"" << config.device_name << "\"],";
+        str << "\"name\":\"YALC\",";
+        str << "\"mf\":\"marekw96\",";
+        str << "\"mdl\":\"RPi pico w\",";
+        str << "\"sw\":\"" << BuildInfo::GIT_TAG << "\",";
+        str << "\"cu\":\"http://" << app.internetManager->getIpAddress() << "\"";
         str << "}";
     str << "}";
     return str.str();
@@ -511,6 +592,26 @@ void MqttManager::handleOnOff(std::string_view payload)
         }
         app.enableAnimation(app);
     }
+}
+
+void MqttManager::handleChangeEffect(std::string_view payload)
+{
+    auto dot = payload.find('.');
+    if(dot == std::string_view::npos)
+    {
+        printf("[MqttManager]handleChangeEffect no dot in payload\n");
+        return;
+    }
+
+    auto id_part = payload.substr(0, dot);
+    auto id = to_uint32(id_part);
+    if(!id)
+    {
+        printf("[MqttManager]handleChangeEffect no id in payload\n");
+        return;
+    }
+
+    app.effectsManager->selectEffect(*id);
 }
 
 void MqttManager::disconnect()
