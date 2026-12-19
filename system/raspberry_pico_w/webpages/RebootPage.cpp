@@ -5,6 +5,7 @@
 
 #include "hardware/watchdog.h"
 #include "WebHelpers.hpp"
+#include "pico/bootrom.h"
 
 RebootPage::RebootPage(Application &app)
     :app(app)
@@ -17,10 +18,19 @@ Response RebootPage::handle(const Request &request)
     response.headers.push_back(Headers::ContentType::text_html);
     web::printHeader(response, app);
 
-    if(request.uri.find("/reboot/yes") == 0){
+    if(request.uri.find("/reboot/normal/yes") == 0)
+    {
         handleRebootAgreement(request, response);
-    }else {
-        response.write("Click <a href=\"reboot/yes\">HERE</a> to reboot device<br />");
+    }
+    else if(request.uri.find("/reboot/flash/yes") == 0)
+    {
+        handleRebootToFlashAgreement(request, response);
+    }
+    else
+    {
+        response.write("Click <a href=\"reboot/normal/yes\">HERE</a> to reboot device<br />");
+        response.write("<br />");
+        response.write("Click <a href=\"reboot/flash/yes\">HERE</a> to reboot into flash mode<br />");
     }
 
     response.write(footer_html);
@@ -42,4 +52,11 @@ void RebootPage::handleRebootAgreement(const Request &request, Response &respons
     response.write("<strong>Device will be rebooted</strong><br />");
     app.shouldBeRebooted = true;
     watchdog_reboot(0, SRAM_END, 350);
+}
+
+void RebootPage::handleRebootToFlashAgreement(const Request &request, Response &response)
+{
+    response.write("<strong>Device will be to flash mode</strong><br />");
+    app.shouldBeRebooted = true;
+    reset_usb_boot(0, 0);
 }

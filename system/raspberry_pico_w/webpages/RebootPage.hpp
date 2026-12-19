@@ -12,4 +12,5 @@ private:
     Application& app;
 
     void handleRebootAgreement(const Request& request, Response& response);
+    void handleRebootToFlashAgreement(const Request& request, Response& response);
 };
