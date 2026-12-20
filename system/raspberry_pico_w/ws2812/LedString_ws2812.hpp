@@ -6,8 +6,8 @@
 
 struct ColorModifiers {
     uint8_t r = 100;
-    uint8_t g = 100;
-    uint8_t b = 100;
+    uint8_t g = 69;
+    uint8_t b = 94;
 };
 
 class LedString_ws2812 {
