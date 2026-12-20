@@ -34,7 +34,7 @@ void parseColorModifiers(std::string_view sv, ColorModifiers& out)
     auto g = to_uint32(sv.substr(firstComma + 1, secondComma - firstComma - 1));
     auto b = to_uint32(sv.substr(secondComma + 1));
 
-    if (r && g && b && *r <= 255 && *g <= 255 && *b <= 255) {
+    if (r && g && b && *r <= 100 && *g <= 100 && *b <= 100) {
         out.r = static_cast<uint8_t>(*r);
         out.g = static_cast<uint8_t>(*g);
         out.b = static_cast<uint8_t>(*b);

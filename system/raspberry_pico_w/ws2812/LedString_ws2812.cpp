@@ -8,8 +8,7 @@ PIO PIN_PIO[] = {pio0, pio1};
 namespace {
 uint8_t applyModifier(uint8_t channel, uint8_t modifier)
 {
-    const uint16_t clamped = std::min<uint8_t>(modifier, 100);
-    return static_cast<uint8_t>((static_cast<uint16_t>(channel) * clamped + 50) / 100);
+    return static_cast<uint8_t>((static_cast<uint16_t>(channel) * modifier + 50) / 100);
 }
 }
 
@@ -95,7 +94,9 @@ void LedString_ws2812::refresh()
 
 void LedString_ws2812::setColorModifiers(ColorModifiers modifiers)
 {
-    this->modifiers = modifiers;
+    this->modifiers.r = std::min<uint8_t>(modifiers.r, 100);
+    this->modifiers.g = std::min<uint8_t>(modifiers.g, 100);
+    this->modifiers.b = std::min<uint8_t>(modifiers.b, 100);
 }
 
 ColorModifiers LedString_ws2812::getColorModifiers() const
