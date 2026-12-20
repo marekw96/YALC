@@ -129,6 +129,8 @@ void LedsConfiguration::setColorModifiers(uint32_t pin, ColorModifiers modifiers
 {
     leds[pin].modifiers = modifiers;
     storeConfig();
+
+    app.display->setColorModifiers(pin, modifiers);
 }
 
 void LedsConfiguration::storeConfig()
