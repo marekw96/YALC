@@ -5,9 +5,9 @@
 #include "Time.hpp"
 
 struct ColorModifiers {
-    uint8_t r;
-    uint8_t g;
-    uint8_t b;
+    uint8_t r = 100;
+    uint8_t g = 100;
+    uint8_t b = 100;
 };
 
 class LedString_ws2812 {
