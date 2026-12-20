@@ -4,6 +4,7 @@
 #include "ColorOrder.hpp"
 #include <array>
 #include <string>
+#include "ws2812/LedString_ws2812.hpp"
 
 enum class LedColorConfig {
     RGB,
@@ -30,6 +31,7 @@ LedColorConfig parseColorConfig(const std::string& val, LedColorConfig fallback 
 struct LedConfig {
     uint32_t length;
     LedColorConfig colorConfig;
+    ColorModifiers modifiers;
 };
 
 class LedsConfiguration {
@@ -43,6 +45,9 @@ public:
 
     uint32_t getNumberOfPins() const;
     LedColorConfig getColorConfig(uint32_t pin);
+
+    ColorModifiers getColorModifiers(uint32_t pin) const;
+    void setColorModifiers(uint32_t pin, ColorModifiers modifiers);
 
 private:
     void storeConfig();

@@ -80,3 +80,13 @@ void LedString_ws2812::refresh()
     leds.refresh();
     lastUpdate = Time{}.current();
 }
+
+void LedString_ws2812::setColorModifiers(ColorModifiers modifiers)
+{
+    this->modifiers = modifiers;
+}
+
+ColorModifiers LedString_ws2812::getColorModifiers() const
+{
+    return modifiers;
+}

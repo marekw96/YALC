@@ -31,6 +31,15 @@ Response LedsConfigurationPage::handle(const Request &request)
                 .write("<br />");
     };
 
+    auto printColorModifiers = [&](uint32_t id) {
+        auto modifiers = app.ledsConfiguration->getColorModifiers(id);
+
+        response.write("R:<input type=\"number\" name=\"color_r_").write(std::to_string(id)).write("\" min=\"0\" max=\"100\" value=\"").write(std::to_string(modifiers.r)).write("\" />");
+        response.write("G:<input type=\"number\" name=\"color_g_").write(std::to_string(id)).write("\" min=\"0\" max=\"100\" value=\"").write(std::to_string(modifiers.g)).write("\" />");
+        response.write("B:<input type=\"number\" name=\"color_b_").write(std::to_string(id)).write("\" min=\"0\" max=\"100\" value=\"").write(std::to_string(modifiers.b)).write("\" />");
+        response.write("<br />");
+    };
+
     response.headers.push_back(Headers::ContentType::text_html);
     web::printHeader(response, app);
 
@@ -42,7 +51,12 @@ Response LedsConfigurationPage::handle(const Request &request)
     response.write("LED type: ws2812b<br />");
     response.write("<form method=\"POST\" action=\"/leds/change\">");
     printPin(0);
+    printColorModifiers(0);
+
+    response.write("<br />");
+
     printPin(1);
+    printColorModifiers(1);
     response.write("<button>Change</button>");
 
     response.write(footer_html);

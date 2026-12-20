@@ -90,6 +90,16 @@ LedColorConfig LedsConfiguration::getColorConfig(uint32_t pin)
     return leds[pin].colorConfig;
 }
 
+ColorModifiers LedsConfiguration::getColorModifiers(uint32_t pin) const
+{
+    return leds[pin].modifiers;
+}
+
+void LedsConfiguration::setColorModifiers(uint32_t pin, ColorModifiers modifiers)
+{
+    leds[pin].modifiers = modifiers;
+}
+
 void LedsConfiguration::storeConfig()
 {
     std::string txt = std::to_string(leds[0].length) + std::string(",") + std::string(to_char(leds[0].colorConfig)) + "\n"

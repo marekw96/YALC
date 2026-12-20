@@ -77,6 +77,13 @@ public:
         return brighntess;
     }
 
+    auto getColorModifiers(uint32_t id) const {
+        if(id == 0)
+            return a.getColorModifiers();
+        else
+            return b.getColorModifiers();
+    }
+
 private:
     A& a;
     B& b;
