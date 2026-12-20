@@ -5,6 +5,13 @@
 
 PIO PIN_PIO[] = {pio0, pio1};
 
+namespace {
+uint8_t applyModifier(uint8_t channel, uint8_t modifier)
+{
+    return static_cast<uint8_t>((static_cast<uint16_t>(channel) * modifier + 50) / 100);
+}
+}
+
 LedString_ws2812::LedString_ws2812(uint32_t pin, uint32_t pixelsNum, ColorOrder colorConfig)
     : leds(pin, pixelsNum, PIN_PIO[pin], pin, WS2812::FORMAT_GRB), lastUpdate(Time{}.current())
 {
@@ -50,6 +57,10 @@ void LedString_ws2812::setColors(uint32_t startPixel, uint8_t *data, uint32_t nu
 
 void LedString_ws2812::setPixel(uint32_t pixel, uint8_t r, uint8_t g, uint8_t b)
 {
+    r = applyModifier(r, modifiers.r);
+    g = applyModifier(g, modifiers.g);
+    b = applyModifier(b, modifiers.b);
+
     switch(colorConfig){
         case ColorOrder::RGB:
             return leds.setPixelColor(pixel, r, g, b);
@@ -79,4 +90,16 @@ void LedString_ws2812::refresh()
 {
     leds.refresh();
     lastUpdate = Time{}.current();
+}
+
+void LedString_ws2812::setColorModifiers(ColorModifiers modifiers)
+{
+    this->modifiers.r = std::min<uint8_t>(modifiers.r, 100);
+    this->modifiers.g = std::min<uint8_t>(modifiers.g, 100);
+    this->modifiers.b = std::min<uint8_t>(modifiers.b, 100);
+}
+
+ColorModifiers LedString_ws2812::getColorModifiers() const
+{
+    return modifiers;
 }

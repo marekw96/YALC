@@ -111,6 +111,9 @@ void core_with_non_rt_stuff() {
     LedStringCombined ledStrings(ledString1, ledString2, application);
     application.display = &ledStrings;
 
+    for(int i = 0; i < 2; ++i)
+        application.display->setColorModifiers(i, ledsConfiguration.getColorModifiers(i));
+
     AnimationEngine vm(ledStrings);
     application.animationEngine = &vm;
 

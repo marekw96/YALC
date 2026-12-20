@@ -1,5 +1,6 @@
 #include "LedsConfiguration.hpp"
 #include "converts.hpp"
+#include <sstream>
 
 namespace {
 
@@ -18,15 +19,44 @@ constexpr std::array<ColorConfigMapping, 6> kColorConfigMappings{{
     {LedColorConfig::BGR, "BGR", ColorOrder::BGR},
 }};
 
+void parseColorModifiers(std::string_view sv, ColorModifiers& out)
+{
+    auto firstComma = sv.find(',');
+    if (firstComma == std::string_view::npos) {
+        return;
+    }
+    auto secondComma = sv.find(',', firstComma + 1);
+    if (secondComma == std::string_view::npos) {
+        return;
+    }
+
+    auto r = to_uint32(sv.substr(0, firstComma));
+    auto g = to_uint32(sv.substr(firstComma + 1, secondComma - firstComma - 1));
+    auto b = to_uint32(sv.substr(secondComma + 1));
+
+    if (r && g && b && *r <= 100 && *g <= 100 && *b <= 100) {
+        out.r = static_cast<uint8_t>(*r);
+        out.g = static_cast<uint8_t>(*g);
+        out.b = static_cast<uint8_t>(*b);
+    }
+}
+
 void parsePinLine(const std::string& line, LedConfig& out)
 {
-    auto splitPoint = line.find(",");
-    auto lengthStr = std::string_view(line).substr(0, splitPoint);
-    if(auto parsed = to_uint32(lengthStr)) {
+    std::string_view sv(line);
+    auto pipePos = sv.find('|');
+    auto mainPart = sv.substr(0, pipePos);
+
+    auto splitPoint = mainPart.find(',');
+    auto lengthStr = mainPart.substr(0, splitPoint);
+    if (auto parsed = to_uint32(lengthStr)) {
         out.length = *parsed;
     }
-    if(splitPoint != std::string::npos){
-        out.colorConfig = parseColorConfig(line.substr(splitPoint + 1), LedColorConfig::RGB);
+    if (splitPoint != std::string_view::npos) {
+        out.colorConfig = parseColorConfig(std::string(mainPart.substr(splitPoint + 1)), LedColorConfig::RGB);
+    }
+    if (pipePos != std::string_view::npos) {
+        parseColorModifiers(sv.substr(pipePos + 1), out.modifiers);
     }
 }
 
@@ -90,11 +120,33 @@ LedColorConfig LedsConfiguration::getColorConfig(uint32_t pin)
     return leds[pin].colorConfig;
 }
 
+ColorModifiers LedsConfiguration::getColorModifiers(uint32_t pin) const
+{
+    return leds[pin].modifiers;
+}
+
+void LedsConfiguration::setColorModifiers(uint32_t pin, ColorModifiers modifiers)
+{
+    leds[pin].modifiers = modifiers;
+    storeConfig();
+
+    app.display->setColorModifiers(pin, modifiers);
+}
+
 void LedsConfiguration::storeConfig()
 {
-    std::string txt = std::to_string(leds[0].length) + std::string(",") + std::string(to_char(leds[0].colorConfig)) + "\n"
-                      + std::to_string(leds[1].length) + std::string(",") + std::string(to_char(leds[1].colorConfig)) ;
-    app.storage->store("cfg/leds", txt);
+    std::stringstream ss;
+    for (uint32_t i = 0; i < getNumberOfPins(); ++i) {
+        if (i > 0) {
+            ss << '\n';
+        }
+        const auto& led = leds[i];
+        ss << led.length << ',' << to_char(led.colorConfig)
+           << '|' << static_cast<unsigned>(led.modifiers.r)
+           << ',' << static_cast<unsigned>(led.modifiers.g)
+           << ',' << static_cast<unsigned>(led.modifiers.b);
+    }
+    app.storage->store("cfg/leds", ss.str());
 }
 
 const char * to_char(LedColorConfig val)
