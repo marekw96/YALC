@@ -6,8 +6,8 @@
 #include <cstdint>
 #include "Time.hpp"
 #include "../../pythonAnimations/AnimationEngine.hpp"
-#include "../../pythonAnimations/MyAnimation.py.hpp"
-#include "SFMLDisplay.hpp"
+#include "MemoryDisplay.hpp"
+#include <print>
 
 std::string readWholeFile(std::string fileName) {
     std::ifstream t(fileName);
@@ -19,10 +19,7 @@ std::string readWholeFile(std::string fileName) {
 
 int main(int argc, char* argv[]) {
     bool shouldEnd = false;
-    std::string params = "";
     uint32_t ledStringLength = 100;
-    uint32_t wrapLeds = 25;
-    uint32_t windowWidth = 650;
 
     if(argc <= 1){
         std::cerr << "Pass animation file name" << std::endl;
@@ -32,37 +29,19 @@ int main(int argc, char* argv[]) {
     for(int i = 1; i < argc; ++i){
         std::string arg = argv[i];
 
-        if(arg == "--params"){
-            if(i+1 < argc){
-                params = argv[i+1];
-                std::cout << "Got some parameters:" << params << std::endl;
-            }
-        }
-        else if(arg == "--length") {
+        if(arg == "--length") {
             if(i+1 < argc){
                 ledStringLength = std::atoi(argv[i+1]);
                 std::cout << "Got length:" << ledStringLength << std::endl;
-            }
-        }
-        else if(arg == "--windowWidth") {
-            if(i+1 < argc){
-                windowWidth = std::atoi(argv[i+1]);
-                std::cout << "Got window width:" << windowWidth << std::endl;
-            }
-        }
-        else if(arg == "--wrapLeds") {
-            if(i+1 < argc){
-                wrapLeds = std::atoi(argv[i+1]);
-                std::cout << "Got wrap leds:" << wrapLeds << std::endl;
             }
         }
     }
 
 
     Time time;
-    SFMLDisplay sfmlDisplay(ledStringLength, windowWidth, 150, wrapLeds);
+    MemoryDisplay memoryDisplay(ledStringLength);
 
-    auto* vm = new AnimationEngine(sfmlDisplay);
+    auto* vm = new AnimationEngine(memoryDisplay);
 
     vm->init();
     vm->createAnimation(readWholeFile(argv[1]));
@@ -81,16 +60,22 @@ int main(int argc, char* argv[]) {
     }
 
     auto iterations = 100;
+    auto iteration = 0u;
 
-    while(iterations && sfmlDisplay.isOk()) {
+    while(iterations) {
         auto diff = Duration(33333);
         vm->periodic(diff);
-        sfmlDisplay.periodic();
+
+        std::print("Iteration {}:", iteration);
+        for(const auto& led: memoryDisplay.getPixels())
+            std::print("0x{:02x}{:02x}{:02x} ", led.data[0], led.data[1], led.data[2]);
+        std::println("");
 
         if(shouldEnd)
             break;
 
         --iterations;
+        ++iteration;
     }
 
     delete vm;

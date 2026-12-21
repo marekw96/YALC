@@ -57,7 +57,7 @@ if [ "$TARGET" == "raspberry_pico_w" ]; then
     if ! command -v arm-none-eabi-gcc &> /dev/null; then
         MISSING_TOOLS+=("arm-none-eabi-gcc")
     fi
-elif [ "$TARGET" == "linux" ] || [ "$TARGET" == "mcp" ]; then
+elif [ "$TARGET" == "linux" ]; then
     if ! dpkg -l | grep -q libsfml-dev 2>/dev/null && ! pkg-config --exists sfml-graphics 2>/dev/null; then
         print_warn "SFML library might not be installed (required for $TARGET target)."
     fi
