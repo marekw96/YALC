@@ -107,6 +107,8 @@ bool UnixSocketServer::tryAcceptClient()
 
 std::optional<std::string> UnixSocketServer::receiveMessage()
 {
+    flushTx();
+
     // Drain already-buffered lines before touching the socket again.
     if (const auto newlinePos = rxBuffer.find('\n'); newlinePos != std::string::npos) {
         std::string message = rxBuffer.substr(0, newlinePos);
@@ -151,33 +153,44 @@ bool UnixSocketServer::sendMessage(std::string_view message)
         return false;
     }
 
-    std::string payload;
-    payload.reserve(message.size() + 1);
-    payload.append(message);
-    payload.push_back('\n');
+    txBuffer.reserve(txBuffer.size() + message.size() + 1);
+    txBuffer.append(message);
+    txBuffer.push_back('\n');
+
+    flushTx();
+    return clientFd != -1;
+}
+
+void UnixSocketServer::flushTx()
+{
+    if (clientFd == -1 || txBuffer.empty()) {
+        return;
+    }
 
     size_t totalSent = 0;
-    while (totalSent < payload.size()) {
+    while (totalSent < txBuffer.size()) {
         // MSG_NOSIGNAL prevents SIGPIPE when the peer disconnects during send.
         const ssize_t sent = send(
             clientFd,
-            payload.data() + totalSent,
-            payload.size() - totalSent,
+            txBuffer.data() + totalSent,
+            txBuffer.size() - totalSent,
             MSG_NOSIGNAL | MSG_DONTWAIT);
         if (sent == -1) {
             if (errno == EINTR) {
                 continue;
             }
             if (errno == EAGAIN || errno == EWOULDBLOCK) {
-                return false;
+                break;
             }
             closeClient();
-            return false;
+            return;
         }
         totalSent += static_cast<size_t>(sent);
     }
 
-    return true;
+    if (totalSent > 0) {
+        txBuffer.erase(0, totalSent);
+    }
 }
 
 void UnixSocketServer::closeClient()
@@ -187,6 +200,7 @@ void UnixSocketServer::closeClient()
         clientFd = -1;
     }
     rxBuffer.clear();
+    txBuffer.clear();
 }
 
 const std::string& UnixSocketServer::path() const

@@ -9,6 +9,7 @@
 #include "MemoryDisplay.hpp"
 #include "UnixSocketServer.hpp"
 #include <filesystem>
+#include <format>
 #include <nlohmann/json.hpp>
 #include <print>
 #include <string_view>
@@ -21,7 +22,11 @@ void sendError(UnixSocketServer& server, std::string_view message) {
     server.sendMessage(reply.dump());
 }
 
-void handlePacket(UnixSocketServer& server, const std::string& raw, uint32_t& iterationsToGo) {
+void handlePacket(
+    UnixSocketServer& server,
+    const std::string& raw,
+    uint32_t& iterationsToGo,
+    nlohmann::json& recordedFrames) {
     try {
         const auto msg = nlohmann::json::parse(raw);
         std::println("Received JSON: {}", msg.dump());
@@ -33,6 +38,11 @@ void handlePacket(UnixSocketServer& server, const std::string& raw, uint32_t& it
 
         const auto command = msg["command"].get<std::string>();
         if(command == "run") {
+            if(iterationsToGo > 0) {
+                sendError(server, "Run already in progress");
+                return;
+            }
+
             if(!msg.contains("iterations") || !msg["iterations"].is_number_integer()) {
                 sendError(server, "Missing integer field: iterations");
                 return;
@@ -44,14 +54,8 @@ void handlePacket(UnixSocketServer& server, const std::string& raw, uint32_t& it
                 return;
             }
 
-            iterationsToGo += static_cast<uint32_t>(count);
-            const nlohmann::json reply = {
-                {"status", "ok"},
-                {"command", "run"},
-                {"iterations", count},
-                {"iterations_to_go", iterationsToGo},
-            };
-            server.sendMessage(reply.dump());
+            recordedFrames = nlohmann::json::array();
+            iterationsToGo = static_cast<uint32_t>(count);
             return;
         }
 
@@ -139,23 +143,44 @@ int main(int argc, char* argv[]) {
 
     auto iteration = 0u;
     auto iterationsToGo = 0u;
+    nlohmann::json recordedFrames = nlohmann::json::array();
 
     while(!shouldEnd) {
         while(auto raw = server.receiveMessage()) {
-            handlePacket(server, *raw, iterationsToGo);
+            handlePacket(server, *raw, iterationsToGo, recordedFrames);
         }
 
         auto diff = Duration(33333);
         if(iterationsToGo) {
             vm.periodic(diff);
 
+            nlohmann::json leds = nlohmann::json::array();
             std::print("Iteration {}:", iteration);
-            for(const auto& led: memoryDisplay.getPixels())
-                std::print("0x{:02x}{:02x}{:02x} ", led.data[0], led.data[1], led.data[2]);
+            for(const auto& led: memoryDisplay.getPixels()) {
+                auto color = std::format("0x{:02x}{:02x}{:02x}", led.data[0], led.data[1], led.data[2]);
+                std::print("{} ", color);
+                leds.push_back(std::move(color));
+            }
             std::println("");
+
+            recordedFrames.push_back({
+                {"iteration", iteration},
+                {"leds", std::move(leds)},
+            });
 
             --iterationsToGo;
             ++iteration;
+
+            if(iterationsToGo == 0) {
+                const nlohmann::json reply = {
+                    {"status", "ok"},
+                    {"command", "run"},
+                    {"iterations", recordedFrames.size()},
+                    {"frames", std::move(recordedFrames)},
+                };
+                server.sendMessage(reply.dump());
+                recordedFrames = nlohmann::json::array();
+            }
         }
 
     }

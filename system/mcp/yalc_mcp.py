@@ -17,7 +17,7 @@ def send_json(socket_path: str, payload: dict) -> dict:
 
         buffer = bytearray()
         while True:
-            chunk = sock.recv(1024)
+            chunk = sock.recv(65536)
             if not chunk:
                 break
             buffer.extend(chunk)
@@ -32,7 +32,7 @@ def send_json(socket_path: str, payload: dict) -> dict:
 
 @mcp.tool()
 def run(iterations: int) -> dict:
-    """Run the animation loop on animationServer for the given number of iterations."""
+    """Run the animation loop for N iterations and return all recorded LED frames."""
     if iterations <= 0:
         raise ValueError("iterations must be greater than 0")
 

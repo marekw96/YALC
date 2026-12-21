@@ -17,8 +17,10 @@ public:
     bool tryAcceptClient();
     // Non-blocking: returns std::nullopt when no complete line is available.
     std::optional<std::string> receiveMessage();
-    // Non-blocking: returns false if the client is missing or the buffer is full.
+    // Non-blocking: queues message and flushes what fits; returns false on fatal error or missing client.
     bool sendMessage(std::string_view message);
+    // Non-blocking: attempts to send pending bytes queued in txBuffer.
+    void flushTx();
     void closeClient();
     const std::string& path() const;
 
@@ -29,4 +31,5 @@ private:
     int serverFd = -1;
     int clientFd = -1;
     std::string rxBuffer;
+    std::string txBuffer;
 };
