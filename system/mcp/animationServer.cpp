@@ -11,22 +11,53 @@
 #include <filesystem>
 #include <nlohmann/json.hpp>
 #include <print>
+#include <string_view>
 
-void handlePacket(UnixSocketServer& server, const std::string& raw) {
+void sendError(UnixSocketServer& server, std::string_view message) {
+    const nlohmann::json reply = {
+        {"status", "error"},
+        {"message", message},
+    };
+    server.sendMessage(reply.dump());
+}
+
+void handlePacket(UnixSocketServer& server, const std::string& raw, uint32_t& iterationsToGo) {
     try {
         const auto msg = nlohmann::json::parse(raw);
         std::println("Received JSON: {}", msg.dump());
-        const nlohmann::json reply = {
-            {"status", "ok"},
-            {"received", msg},
-        };
-        server.sendMessage(reply.dump());
-    } catch(const nlohmann::json::parse_error& e) {
-        const nlohmann::json reply = {
-            {"status", "error"},
-            {"message", e.what()},
-        };
-        server.sendMessage(reply.dump());
+
+        if(!msg.contains("command") || !msg["command"].is_string()) {
+            sendError(server, "Missing string field: command");
+            return;
+        }
+
+        const auto command = msg["command"].get<std::string>();
+        if(command == "run") {
+            if(!msg.contains("iterations") || !msg["iterations"].is_number_integer()) {
+                sendError(server, "Missing integer field: iterations");
+                return;
+            }
+
+            const auto count = msg["iterations"].get<int64_t>();
+            if(count <= 0) {
+                sendError(server, "iterations must be greater than 0");
+                return;
+            }
+
+            iterationsToGo += static_cast<uint32_t>(count);
+            const nlohmann::json reply = {
+                {"status", "ok"},
+                {"command", "run"},
+                {"iterations", count},
+                {"iterations_to_go", iterationsToGo},
+            };
+            server.sendMessage(reply.dump());
+            return;
+        }
+
+        sendError(server, "Unknown command: " + command);
+    } catch(const nlohmann::json::exception& e) {
+        sendError(server, e.what());
     }
 }
 
@@ -69,6 +100,17 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
+    if(!std::filesystem::is_regular_file(animationFile)) {
+        std::cerr << "Animation file does not exist: " << animationFile << std::endl;
+        return 1;
+    }
+
+    const std::string animationCode = readWholeFile(animationFile);
+    if(animationCode.find_first_not_of(" \t\r\n") == std::string::npos) {
+        std::cerr << "Animation file is empty: " << animationFile << std::endl;
+        return 1;
+    }
+
     UnixSocketServer server(socketPath);
     if(!server.isListening()) {
         return 1;
@@ -95,24 +137,27 @@ int main(int argc, char* argv[]) {
         std::cout << "Input name:" << input.name << std::endl;
     }
 
-    auto iterations = 100u;
     auto iteration = 0u;
+    auto iterationsToGo = 0u;
 
-    while(iterations && !shouldEnd) {
+    while(!shouldEnd) {
         while(auto raw = server.receiveMessage()) {
-            handlePacket(server, *raw);
+            handlePacket(server, *raw, iterationsToGo);
         }
 
         auto diff = Duration(33333);
-        vm.periodic(diff);
+        if(iterationsToGo) {
+            vm.periodic(diff);
 
-        std::print("Iteration {}:", iteration);
-        for(const auto& led: memoryDisplay.getPixels())
-            std::print("0x{:02x}{:02x}{:02x} ", led.data[0], led.data[1], led.data[2]);
-        std::println("");
+            std::print("Iteration {}:", iteration);
+            for(const auto& led: memoryDisplay.getPixels())
+                std::print("0x{:02x}{:02x}{:02x} ", led.data[0], led.data[1], led.data[2]);
+            std::println("");
 
-        --iterations;
-        ++iteration;
+            --iterationsToGo;
+            ++iteration;
+        }
+
     }
 
     return 0;

@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+import json
+import os
+import socket
+
+from mcp.server.fastmcp import FastMCP
+
+SOCKET_PATH = os.environ.get("YALC_MCP_SOCKET", "/tmp/yalc_mcp.sock")
+
+mcp = FastMCP("yalc-mcp")
+
+
+def send_json(socket_path: str, payload: dict) -> dict:
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+        sock.connect(socket_path)
+        sock.sendall((json.dumps(payload) + "\n").encode("utf-8"))
+
+        buffer = bytearray()
+        while True:
+            chunk = sock.recv(1024)
+            if not chunk:
+                break
+            buffer.extend(chunk)
+            newline_pos = buffer.find(b"\n")
+            if newline_pos != -1:
+                return json.loads(buffer[:newline_pos].decode("utf-8"))
+
+        if not buffer:
+            raise ConnectionError("Server closed connection without a response")
+        return json.loads(buffer.decode("utf-8"))
+
+
+@mcp.tool()
+def run(iterations: int) -> dict:
+    """Run the animation loop on animationServer for the given number of iterations."""
+    if iterations <= 0:
+        raise ValueError("iterations must be greater than 0")
+
+    payload = {
+        "command": "run",
+        "iterations": iterations,
+    }
+    return send_json(SOCKET_PATH, payload)
+
+
+if __name__ == "__main__":
+    mcp.run()
