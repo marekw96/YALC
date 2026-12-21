@@ -8,23 +8,41 @@
 #include "../../pythonAnimations/AnimationEngine.hpp"
 #include "MemoryDisplay.hpp"
 #include "UnixSocketServer.hpp"
-#include <chrono>
+#include <filesystem>
 #include <nlohmann/json.hpp>
 #include <print>
-#include <thread>
 
-std::string readWholeFile(std::string fileName) {
+void handlePacket(UnixSocketServer& server, const std::string& raw) {
+    try {
+        const auto msg = nlohmann::json::parse(raw);
+        std::println("Received JSON: {}", msg.dump());
+        const nlohmann::json reply = {
+            {"status", "ok"},
+            {"received", msg},
+        };
+        server.sendMessage(reply.dump());
+    } catch(const nlohmann::json::parse_error& e) {
+        const nlohmann::json reply = {
+            {"status", "error"},
+            {"message", e.what()},
+        };
+        server.sendMessage(reply.dump());
+    }
+}
+
+std::string readWholeFile(const std::string& fileName) {
     std::ifstream t(fileName);
-    std::string str((std::istreambuf_iterator<char>(t)),
-                 std::istreambuf_iterator<char>());
-
-    return str;
+    if(!t.is_open()) {
+        return {};
+    }
+    return std::string((std::istreambuf_iterator<char>(t)),
+                       std::istreambuf_iterator<char>());
 }
 
 int main(int argc, char* argv[]) {
     bool shouldEnd = false;
     uint32_t ledStringLength = 100;
-    std::string socketPath;
+    std::string socketPath = "/tmp/yalc_mcp.sock";
     std::string animationFile;
 
     for(int i = 1; i < argc; ++i){
@@ -46,94 +64,56 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    if(!socketPath.empty()) {
-        UnixSocketServer server(socketPath);
-        if(!server.isListening()) {
-            return 1;
-        }
-
-        std::println("Listening on Unix socket: {}", server.path());
-
-        bool clientConnected = false;
-        while(true) {
-            if(server.tryAcceptClient()) {
-                clientConnected = true;
-            }
-
-            if(auto raw = server.receiveMessage()) {
-                clientConnected = true;
-                try {
-                    const auto msg = nlohmann::json::parse(*raw);
-                    std::println("Received JSON: {}", msg.dump());
-                    const nlohmann::json reply = {
-                        {"status", "ok"},
-                        {"received", msg},
-                    };
-                    server.sendMessage(reply.dump());
-                } catch(const nlohmann::json::parse_error& e) {
-                    const nlohmann::json reply = {
-                        {"status", "error"},
-                        {"message", e.what()},
-                    };
-                    server.sendMessage(reply.dump());
-                }
-            } else if(clientConnected && !server.hasClient()) {
-                break;
-            } else {
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            }
-        }
-
-        return 0;
-    }
-
-    if(animationFile.empty()){
-        std::cerr << "Pass animation file name or --socket PATH" << std::endl;
+    if(animationFile.empty()) {
+        std::cerr << "Animation file path is required" << std::endl;
         return 1;
     }
 
+    UnixSocketServer server(socketPath);
+    if(!server.isListening()) {
+        return 1;
+    }
+    std::println("Listening on Unix socket: {}", server.path());
 
     Time time;
     MemoryDisplay memoryDisplay(ledStringLength);
+    AnimationEngine vm(memoryDisplay);
 
-    auto* vm = new AnimationEngine(memoryDisplay);
-
-    vm->init();
-    vm->createAnimation(readWholeFile(animationFile));
-    auto moduleName = vm->getModuleName();
+    vm.init();
+    vm.createAnimation(animationCode);
+    auto moduleName = vm.getModuleName();
     std::cout << "Module name is: " << moduleName << std::endl;
-    auto moduleParameters = vm->getParameters();
+    auto moduleParameters = vm.getParameters();
     std::cout << "Module parameters[" << moduleParameters.size() << "]:" << std::endl;
     for(const auto& parameter: moduleParameters) {
         std::cout << "Paramter name: " << parameter.name << ", defaultValue: " << parameter.defaultValue << std::endl;
     }
 
-    auto moduleInputs = vm->getInputs();
+    auto moduleInputs = vm.getInputs();
     std::cout << "Module inputs[" << moduleInputs.size() << "]:" << std::endl;
     for(const auto& input: moduleInputs){
         std::cout << "Input name:" << input.name << std::endl;
     }
 
-    auto iterations = 100;
+    auto iterations = 100u;
     auto iteration = 0u;
 
-    while(iterations) {
+    while(iterations && !shouldEnd) {
+        while(auto raw = server.receiveMessage()) {
+            handlePacket(server, *raw);
+        }
+
         auto diff = Duration(33333);
-        vm->periodic(diff);
+        vm.periodic(diff);
 
         std::print("Iteration {}:", iteration);
         for(const auto& led: memoryDisplay.getPixels())
             std::print("0x{:02x}{:02x}{:02x} ", led.data[0], led.data[1], led.data[2]);
         std::println("");
 
-        if(shouldEnd)
-            break;
-
         --iterations;
         ++iteration;
     }
-
-    delete vm;
 
     return 0;
 }
