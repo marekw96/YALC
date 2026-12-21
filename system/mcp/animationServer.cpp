@@ -7,7 +7,11 @@
 #include "Time.hpp"
 #include "../../pythonAnimations/AnimationEngine.hpp"
 #include "MemoryDisplay.hpp"
+#include "UnixSocketServer.hpp"
+#include <chrono>
+#include <nlohmann/json.hpp>
 #include <print>
+#include <thread>
 
 std::string readWholeFile(std::string fileName) {
     std::ifstream t(fileName);
@@ -20,21 +24,72 @@ std::string readWholeFile(std::string fileName) {
 int main(int argc, char* argv[]) {
     bool shouldEnd = false;
     uint32_t ledStringLength = 100;
-
-    if(argc <= 1){
-        std::cerr << "Pass animation file name" << std::endl;
-        return 1;
-    }
+    std::string socketPath;
+    std::string animationFile;
 
     for(int i = 1; i < argc; ++i){
         std::string arg = argv[i];
 
         if(arg == "--length") {
             if(i+1 < argc){
-                ledStringLength = std::atoi(argv[i+1]);
+                ledStringLength = std::atoi(argv[++i]);
                 std::cout << "Got length:" << ledStringLength << std::endl;
             }
         }
+        else if(arg == "--socket") {
+            if(i+1 < argc){
+                socketPath = argv[++i];
+            }
+        }
+        else if(animationFile.empty()) {
+            animationFile = arg;
+        }
+    }
+
+    if(!socketPath.empty()) {
+        UnixSocketServer server(socketPath);
+        if(!server.isListening()) {
+            return 1;
+        }
+
+        std::println("Listening on Unix socket: {}", server.path());
+
+        bool clientConnected = false;
+        while(true) {
+            if(server.tryAcceptClient()) {
+                clientConnected = true;
+            }
+
+            if(auto raw = server.receiveMessage()) {
+                clientConnected = true;
+                try {
+                    const auto msg = nlohmann::json::parse(*raw);
+                    std::println("Received JSON: {}", msg.dump());
+                    const nlohmann::json reply = {
+                        {"status", "ok"},
+                        {"received", msg},
+                    };
+                    server.sendMessage(reply.dump());
+                } catch(const nlohmann::json::parse_error& e) {
+                    const nlohmann::json reply = {
+                        {"status", "error"},
+                        {"message", e.what()},
+                    };
+                    server.sendMessage(reply.dump());
+                }
+            } else if(clientConnected && !server.hasClient()) {
+                break;
+            } else {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+        }
+
+        return 0;
+    }
+
+    if(animationFile.empty()){
+        std::cerr << "Pass animation file name or --socket PATH" << std::endl;
+        return 1;
     }
 
 
@@ -44,7 +99,7 @@ int main(int argc, char* argv[]) {
     auto* vm = new AnimationEngine(memoryDisplay);
 
     vm->init();
-    vm->createAnimation(readWholeFile(argv[1]));
+    vm->createAnimation(readWholeFile(animationFile));
     auto moduleName = vm->getModuleName();
     std::cout << "Module name is: " << moduleName << std::endl;
     auto moduleParameters = vm->getParameters();

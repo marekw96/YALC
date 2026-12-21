@@ -16,6 +16,7 @@ include_directories("system/mcp")
 list(APPEND "MCP_SRC" "system/common/converts.cpp")
 list(APPEND "MCP_SRC" "system/mcp/Time.cpp")
 list(APPEND "MCP_SRC" "system/mcp/MemoryDisplay.cpp")
+list(APPEND "MCP_SRC" "system/mcp/UnixSocketServer.cpp")
 list(APPEND "MCP_SRC" "pythonAnimations/AnimationEngine.cpp")
 
 add_executable(animationServer "system/mcp/animationServer.cpp" ${MCP_SRC})
