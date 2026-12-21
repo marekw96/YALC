@@ -10,6 +10,7 @@
 #include "UnixSocketServer.hpp"
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <nlohmann/json.hpp>
@@ -237,6 +238,7 @@ std::string readWholeFile(const std::string& fileName) {
 int main(int argc, char* argv[]) {
     bool shouldEnd = false;
     uint32_t ledStringLength = 100;
+    uint32_t idleTimeoutSeconds = 600;
     std::string socketPath = "/tmp/yalc_mcp.sock";
     std::string animationFile;
 
@@ -252,6 +254,25 @@ int main(int argc, char* argv[]) {
         else if(arg == "--socket") {
             if(i+1 < argc){
                 socketPath = argv[++i];
+            }
+        }
+        else if(arg == "--idle-timeout") {
+            if(i+1 >= argc) {
+                std::cerr << "--idle-timeout requires a value in seconds" << std::endl;
+                return 1;
+            }
+            const std::string rawTimeout = argv[++i];
+            if(rawTimeout.empty() || !std::all_of(rawTimeout.begin(), rawTimeout.end(), [](unsigned char ch) {
+                return std::isdigit(ch) != 0;
+            })) {
+                std::cerr << "Invalid --idle-timeout value: " << rawTimeout << std::endl;
+                return 1;
+            }
+            try {
+                idleTimeoutSeconds = static_cast<uint32_t>(std::stoul(rawTimeout));
+            } catch(const std::exception&) {
+                std::cerr << "Invalid --idle-timeout value: " << rawTimeout << std::endl;
+                return 1;
             }
         }
         else if(animationFile.empty()) {
@@ -304,9 +325,13 @@ int main(int argc, char* argv[]) {
     auto iteration = 0u;
     auto iterationsToGo = 0u;
     nlohmann::json recordedFrames = nlohmann::json::array();
+    // Use steady_clock so wall-clock adjustments cannot trigger early exit.
+    auto lastActivity = std::chrono::steady_clock::now();
+    const auto idleTimeout = std::chrono::seconds(idleTimeoutSeconds);
 
     while(!shouldEnd) {
         while(auto raw = server.receiveMessage()) {
+            lastActivity = std::chrono::steady_clock::now();
             handlePacket(server, *raw, vm, moduleParameters, moduleInputs, iterationsToGo, recordedFrames);
         }
 
@@ -340,7 +365,11 @@ int main(int argc, char* argv[]) {
                 };
                 server.sendMessage(reply.dump());
                 recordedFrames = nlohmann::json::array();
+                lastActivity = std::chrono::steady_clock::now();
             }
+        } else if(idleTimeoutSeconds > 0 && std::chrono::steady_clock::now() - lastActivity >= idleTimeout) {
+            std::println("Idle timeout ({}s) reached. Exiting.", idleTimeoutSeconds);
+            break;
         }
 
     }
