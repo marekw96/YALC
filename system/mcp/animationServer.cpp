@@ -80,45 +80,12 @@ int main(int argc, char* argv[]) {
         std::cout << "Input name:" << input.name << std::endl;
     }
 
-    if(!params.empty()){
-        size_t pos = 0;
-        while(true){
-            std::string name;
-            std::string value;
-
-            auto nend = params.find("=", pos);
-
-
-            if(nend != std::string::npos) {
-                name = params.substr(0, nend);
-            }else{
-                break;
-            }
-            auto vend = params.find(";", nend);
-            if(vend != std::string::npos) {
-                value = params.substr(nend+1, vend-nend);
-            }
-            else{
-                break;
-            }
-
-            std::cout << "Apply parameter: name: " << name << ", value: " << value << std::endl;
-            vm->setColorParameterValue(name, value);
-
-            pos = vend+1;
-        }
-    }
-    std::cout << "Params parsed" << std::endl;
-
-    auto current = time.current();
-    auto inputtimer = time.current();
     auto iterations = 100;
 
     while(iterations && sfmlDisplay.isOk()) {
-        sfmlDisplay.periodic();
-        auto diff = time.current() - current;
+        auto diff = Duration(33333);
         vm->periodic(diff);
-        current = time.current();
+        sfmlDisplay.periodic();
 
         if(shouldEnd)
             break;
