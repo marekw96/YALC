@@ -8,11 +8,20 @@
 #include "../../pythonAnimations/AnimationEngine.hpp"
 #include "MemoryDisplay.hpp"
 #include "UnixSocketServer.hpp"
+#include <algorithm>
+#include <cctype>
 #include <filesystem>
 #include <format>
 #include <nlohmann/json.hpp>
 #include <print>
 #include <string_view>
+
+bool isValidHexColor(std::string_view value) {
+    return value.size() == 6 &&
+           std::all_of(value.begin(), value.end(), [](unsigned char ch) {
+               return std::isxdigit(ch) != 0;
+           });
+}
 
 void sendError(UnixSocketServer& server, std::string_view message) {
     const nlohmann::json reply = {
@@ -25,7 +34,8 @@ void sendError(UnixSocketServer& server, std::string_view message) {
 void handlePacket(
     UnixSocketServer& server,
     const std::string& raw,
-    const std::vector<ParameterDescription>& moduleParameters,
+    AnimationEngine<MemoryDisplay>& vm,
+    std::vector<ParameterDescription>& moduleParameters,
     uint32_t& iterationsToGo,
     nlohmann::json& recordedFrames) {
     try {
@@ -75,6 +85,59 @@ void handlePacket(
                 {"command", "get_parameters"},
                 {"count", moduleParameters.size()},
                 {"parameters", std::move(params)},
+            };
+            server.sendMessage(reply.dump());
+            return;
+        }
+
+        if(command == "set_parameter") {
+            if(iterationsToGo > 0) {
+                sendError(server, "Cannot set parameter while run is in progress");
+                return;
+            }
+
+            if(!msg.contains("name") || !msg["name"].is_string()) {
+                sendError(server, "Missing string field: name");
+                return;
+            }
+
+            if(!msg.contains("value") || !msg["value"].is_string()) {
+                sendError(server, "Missing string field: value");
+                return;
+            }
+
+            const auto name = msg["name"].get<std::string>();
+            const auto value = msg["value"].get<std::string>();
+
+            const auto it = std::find_if(
+                moduleParameters.begin(),
+                moduleParameters.end(),
+                [&name](const ParameterDescription& param) {
+                    return param.name == name;
+                });
+            if(it == moduleParameters.end()) {
+                sendError(server, "Unknown parameter: " + name);
+                return;
+            }
+
+            if(it->type != ParameterType::Color) {
+                sendError(server, "Unsupported parameter type for: " + name);
+                return;
+            }
+
+            if(!isValidHexColor(value)) {
+                sendError(server, "value must be 6 hex characters (RRGGBB)");
+                return;
+            }
+
+            vm.setColorParameterValue(name, value);
+            it->value = value;
+
+            const nlohmann::json reply = {
+                {"status", "ok"},
+                {"command", "set_parameter"},
+                {"name", name},
+                {"value", value},
             };
             server.sendMessage(reply.dump());
             return;
@@ -168,7 +231,7 @@ int main(int argc, char* argv[]) {
 
     while(!shouldEnd) {
         while(auto raw = server.receiveMessage()) {
-            handlePacket(server, *raw, moduleParameters, iterationsToGo, recordedFrames);
+            handlePacket(server, *raw, vm, moduleParameters, iterationsToGo, recordedFrames);
         }
 
         auto diff = Duration(33333);

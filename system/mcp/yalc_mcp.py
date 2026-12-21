@@ -49,5 +49,15 @@ def get_parameters() -> dict:
     return send_json(SOCKET_PATH, {"command": "get_parameters"})
 
 
+@mcp.tool()
+def set_parameter(name: str, value: str) -> dict:
+    """Set a single animation color parameter (value as 6 hex digits RRGGBB)."""
+    return send_json(SOCKET_PATH, {
+        "command": "set_parameter",
+        "name": name,
+        "value": value,
+    })
+
+
 if __name__ == "__main__":
     mcp.run()
