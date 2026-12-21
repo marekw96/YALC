@@ -7,6 +7,9 @@ set (CMAKE_CXX_STANDARD 23)
 include("${PROJECT_SOURCE_DIR}/pythonAnimations/animations.cmake")
 add_subdirectory(pythonAnimations/py_implementation/embed_micropython/)
 
+set(JSON_BuildTests OFF CACHE INTERNAL "")
+add_subdirectory("system/mcp/json")
+
 include_directories("system/common")
 include_directories("system/mcp")
 
@@ -22,4 +25,4 @@ target_include_directories(animationServer PUBLIC
                           "${PROJECT_BINARY_DIR}"
                           "${PROJECT_SOURCE_DIR}/pythonAnimations/py_implementation/embed_micropython/micropython_embed"
                           )
-target_link_libraries(animationServer PUBLIC micropython_embed stdc++exp)
+target_link_libraries(animationServer PUBLIC micropython_embed stdc++exp nlohmann_json::nlohmann_json)
