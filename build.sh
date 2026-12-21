@@ -35,7 +35,7 @@ while [[ "$#" -gt 0 ]]; do
             echo "Options:"
             echo "  --clean           Clean build directory before building"
             echo "  --jobs N          Number of compilation threads (default: $(nproc))"
-            echo "  --target NAME     Build target: raspberry_pico_w or linux (default: raspberry_pico_w)"
+            echo "  --target NAME     Build target: raspberry_pico_w, linux, or mcp (default: raspberry_pico_w)"
             echo "  -h, --help        Show this help message"
             exit 0
             ;;
@@ -57,9 +57,9 @@ if [ "$TARGET" == "raspberry_pico_w" ]; then
     if ! command -v arm-none-eabi-gcc &> /dev/null; then
         MISSING_TOOLS+=("arm-none-eabi-gcc")
     fi
-elif [ "$TARGET" == "linux" ]; then
+elif [ "$TARGET" == "linux" ] || [ "$TARGET" == "mcp" ]; then
     if ! dpkg -l | grep -q libsfml-dev 2>/dev/null && ! pkg-config --exists sfml-graphics 2>/dev/null; then
-        print_warn "SFML library might not be installed (required for linux target)."
+        print_warn "SFML library might not be installed (required for $TARGET target)."
     fi
 fi
 

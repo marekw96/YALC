@@ -1,0 +1,27 @@
+message("MCP build!")
+
+project(YALC C CXX)
+
+set (CMAKE_CXX_STANDARD 23)
+
+include("${PROJECT_SOURCE_DIR}/pythonAnimations/animations.cmake")
+add_subdirectory(pythonAnimations/py_implementation/embed_micropython/)
+
+include_directories("system/common")
+include_directories("system/mcp")
+
+find_package(SFML 2.5 COMPONENTS graphics REQUIRED)
+
+list(APPEND "MCP_SRC" "system/common/converts.cpp")
+list(APPEND "MCP_SRC" "system/mcp/Time.cpp")
+list(APPEND "MCP_SRC" "system/mcp/SFMLDisplay.cpp")
+list(APPEND "MCP_SRC" "pythonAnimations/AnimationEngine.cpp")
+
+add_executable(animationServer "system/mcp/animationServer.cpp" ${MCP_SRC})
+add_dependencies(animationServer generate_animation_headers)
+
+target_include_directories(animationServer PUBLIC
+                          "${PROJECT_BINARY_DIR}"
+                          "${PROJECT_SOURCE_DIR}/pythonAnimations/py_implementation/embed_micropython/micropython_embed"
+                          )
+target_link_libraries(animationServer PUBLIC sfml-graphics micropython_embed)
