@@ -59,5 +59,21 @@ def set_parameter(name: str, value: str) -> dict:
     })
 
 
+@mcp.tool()
+def get_inputs() -> dict:
+    """Return the animation input count and list of input descriptions."""
+    return send_json(SOCKET_PATH, {"command": "get_inputs"})
+
+
+@mcp.tool()
+def set_input(name: str, value: bool) -> dict:
+    """Set a single digital animation input (on/off)."""
+    return send_json(SOCKET_PATH, {
+        "command": "set_input",
+        "name": name,
+        "value": value,
+    })
+
+
 if __name__ == "__main__":
     mcp.run()

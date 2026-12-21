@@ -23,6 +23,16 @@ bool isValidHexColor(std::string_view value) {
            });
 }
 
+const char* inputTypeToString(InputType type) {
+    switch(type) {
+        case InputType::DIGITAL: return "digital";
+        case InputType::ANALOG: return "analog";
+        case InputType::RAW: return "raw";
+        case InputType::INVALID:
+        default: return "invalid";
+    }
+}
+
 void sendError(UnixSocketServer& server, std::string_view message) {
     const nlohmann::json reply = {
         {"status", "error"},
@@ -36,6 +46,7 @@ void handlePacket(
     const std::string& raw,
     AnimationEngine<MemoryDisplay>& vm,
     std::vector<ParameterDescription>& moduleParameters,
+    const std::vector<InputDescription>& moduleInputs,
     uint32_t& iterationsToGo,
     nlohmann::json& recordedFrames) {
     try {
@@ -143,6 +154,71 @@ void handlePacket(
             return;
         }
 
+        if(command == "get_inputs") {
+            nlohmann::json inputs = nlohmann::json::array();
+            for(const auto& input : moduleInputs) {
+                inputs.push_back({
+                    {"name", input.name},
+                    {"type", inputTypeToString(input.type)},
+                });
+            }
+            const nlohmann::json reply = {
+                {"status", "ok"},
+                {"command", "get_inputs"},
+                {"count", moduleInputs.size()},
+                {"inputs", std::move(inputs)},
+            };
+            server.sendMessage(reply.dump());
+            return;
+        }
+
+        if(command == "set_input") {
+            if(iterationsToGo > 0) {
+                sendError(server, "Cannot set input while run is in progress");
+                return;
+            }
+
+            if(!msg.contains("name") || !msg["name"].is_string()) {
+                sendError(server, "Missing string field: name");
+                return;
+            }
+
+            if(!msg.contains("value") || !msg["value"].is_boolean()) {
+                sendError(server, "Missing boolean field: value");
+                return;
+            }
+
+            const auto name = msg["name"].get<std::string>();
+            const bool value = msg["value"].get<bool>();
+
+            const auto it = std::find_if(
+                moduleInputs.begin(),
+                moduleInputs.end(),
+                [&name](const InputDescription& input) {
+                    return input.name == name;
+                });
+            if(it == moduleInputs.end()) {
+                sendError(server, "Unknown input: " + name);
+                return;
+            }
+
+            if(it->type != InputType::DIGITAL) {
+                sendError(server, "Only digital inputs are supported");
+                return;
+            }
+
+            vm.handleInput(name, value ? "1" : "0");
+
+            const nlohmann::json reply = {
+                {"status", "ok"},
+                {"command", "set_input"},
+                {"name", name},
+                {"value", value},
+            };
+            server.sendMessage(reply.dump());
+            return;
+        }
+
         sendError(server, "Unknown command: " + command);
     } catch(const nlohmann::json::exception& e) {
         sendError(server, e.what());
@@ -231,7 +307,7 @@ int main(int argc, char* argv[]) {
 
     while(!shouldEnd) {
         while(auto raw = server.receiveMessage()) {
-            handlePacket(server, *raw, vm, moduleParameters, iterationsToGo, recordedFrames);
+            handlePacket(server, *raw, vm, moduleParameters, moduleInputs, iterationsToGo, recordedFrames);
         }
 
         auto diff = Duration(33333);
