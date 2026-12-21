@@ -25,6 +25,7 @@ void sendError(UnixSocketServer& server, std::string_view message) {
 void handlePacket(
     UnixSocketServer& server,
     const std::string& raw,
+    const std::vector<ParameterDescription>& moduleParameters,
     uint32_t& iterationsToGo,
     nlohmann::json& recordedFrames) {
     try {
@@ -56,6 +57,26 @@ void handlePacket(
 
             recordedFrames = nlohmann::json::array();
             iterationsToGo = static_cast<uint32_t>(count);
+            return;
+        }
+
+        if(command == "get_parameters") {
+            nlohmann::json params = nlohmann::json::array();
+            for(const auto& parameter : moduleParameters) {
+                params.push_back({
+                    {"name", parameter.name},
+                    {"type", parameter.type == ParameterType::Color ? "color" : "unknown"},
+                    {"default_value", parameter.defaultValue},
+                    {"value", parameter.value},
+                });
+            }
+            const nlohmann::json reply = {
+                {"status", "ok"},
+                {"command", "get_parameters"},
+                {"count", moduleParameters.size()},
+                {"parameters", std::move(params)},
+            };
+            server.sendMessage(reply.dump());
             return;
         }
 
@@ -147,7 +168,7 @@ int main(int argc, char* argv[]) {
 
     while(!shouldEnd) {
         while(auto raw = server.receiveMessage()) {
-            handlePacket(server, *raw, iterationsToGo, recordedFrames);
+            handlePacket(server, *raw, moduleParameters, iterationsToGo, recordedFrames);
         }
 
         auto diff = Duration(33333);

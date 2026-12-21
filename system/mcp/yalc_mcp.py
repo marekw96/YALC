@@ -43,5 +43,11 @@ def run(iterations: int) -> dict:
     return send_json(SOCKET_PATH, payload)
 
 
+@mcp.tool()
+def get_parameters() -> dict:
+    """Return the animation parameter count and list of parameter descriptions."""
+    return send_json(SOCKET_PATH, {"command": "get_parameters"})
+
+
 if __name__ == "__main__":
     mcp.run()
