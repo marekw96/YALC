@@ -13,7 +13,7 @@ struct httpState {
     WebServer* webserver;
     tcp_pcb* socket;
     int tries;
-    char payload[8*1024];
+    char payload[12*1024];
     uint32_t parsed;
     uint32_t payloadSize;
     ParseResult parseResult;
