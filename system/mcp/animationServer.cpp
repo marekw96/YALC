@@ -16,6 +16,7 @@
 #include <nlohmann/json.hpp>
 #include <print>
 #include <string_view>
+#include <ranges>
 
 bool isValidHexColor(std::string_view value) {
     return value.size() == 6 &&
@@ -339,14 +340,8 @@ int main(int argc, char* argv[]) {
         if(iterationsToGo) {
             vm.periodic(diff);
 
-            nlohmann::json leds = nlohmann::json::array();
-            std::print("Iteration {}:", iteration);
-            for(const auto& led: memoryDisplay.getPixels()) {
-                auto color = std::format("0x{:02x}{:02x}{:02x}", led.data[0], led.data[1], led.data[2]);
-                std::print("{} ", color);
-                leds.push_back(std::move(color));
-            }
-            std::println("");
+            auto to_text = [](const auto& led){ return std::format("0x{:02x}{:02x}{:02x}", led.data[0], led.data[1], led.data[2]); };
+            nlohmann::json leds = memoryDisplay.getPixels() | std::views::transform(to_text) | std::ranges::to<std::vector>();
 
             recordedFrames.push_back({
                 {"iteration", iteration},
