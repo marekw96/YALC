@@ -6,6 +6,10 @@ if( ${TARGET} STREQUAL "linux" )
     include("system/linux/CMakeLists.txt")
 endif()
 
+if( ${TARGET} STREQUAL "mcp" )
+    include("system/mcp/CMakeLists.txt")
+endif()
+
 if( ${TARGET} STREQUAL "raspberry_pico_w" )
     set(PICO_BOARD "pico_w")
     if(NOT DEFINED PICOTOOL_FORCE_FETCH_FROM_GIT)

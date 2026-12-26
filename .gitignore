@@ -1,5 +1,7 @@
 pythonAnimations/*.py.hpp
 .vscode/
+.venv/
+__pycache__/
 build_linux/
 pythonAnimations/build/
 pythonAnimations/py_implementation/embed_micropython/build-embed/

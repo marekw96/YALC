@@ -19,3 +19,6 @@
 [submodule "system/raspberry_pico_w/jsmn"]
 	path = system/raspberry_pico_w/jsmn
 	url = https://github.com/zserge/jsmn.git
+[submodule "system/mcp/json"]
+	path = system/mcp/json
+	url = https://github.com/nlohmann/json.git

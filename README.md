@@ -62,3 +62,8 @@ docker run --rm -v "$(pwd):/workspace" yalc-builder ./build.sh
 
 - [build.yml](.github/workflows/build.yml): builds `RpiPicoW_YALC.{uf2,elf,bin}` in Docker on every push and pull request. Retains artifacts for 30 days and publishes GitHub Releases on `YALC2`.
 - [deploy-web-config.yml](.github/workflows/deploy-web-config.yml): validates `web_config/index.html` and deploys it to GitHub Pages on pushes to `YALC2`.
+
+## Documentation
+
+- [docs/animations.md](docs/animations.md): guide and API reference for MicroPython animation scripts.
+- [docs/mcp.md](docs/mcp.md): headless MCP simulation server setup and protocol.
