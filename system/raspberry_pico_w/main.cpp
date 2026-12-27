@@ -28,6 +28,10 @@
 #include "webpages/MqttHaSettings.hpp"
 #include "webpages/api/PowerApi.hpp"
 #include "webpages/api/BrightnessApi.hpp"
+#ifdef YALC_OTA_ENABLED
+#include "OtaManager.hpp"
+#include "webpages/OtaPage.hpp"
+#endif
 
 #include "WebSerialConfig.hpp"
 #include "BuildInfo.hpp"
@@ -89,6 +93,11 @@ void core_with_non_rt_stuff() {
     MqttHaSettingsPage mqttHaSettingsPage(application);
     PowerApi powerApi(application);
     BrightnessApi brightnessApi(application);
+#ifdef YALC_OTA_ENABLED
+    OtaManager otaManager(application);
+    otaManager.init();
+    OtaPage otaPage(application, otaManager);
+#endif
 
     webServer.registerHandler(connectionSettingsPage.getHandler());
     webServer.registerHandler(effectsPage.getHandler());
@@ -98,6 +107,11 @@ void core_with_non_rt_stuff() {
     webServer.registerHandler(mqttHaSettingsPage.getHandler());
     webServer.registerHandler(powerApi.getHandler());
     webServer.registerHandler(brightnessApi.getHandler());
+#ifdef YALC_OTA_ENABLED
+    webServer.registerHandler(otaPage.getPageHandler());
+    webServer.registerHandler(otaPage.getStatusHandler());
+    webServer.registerStreamHandler(otaPage.getUploadStreamHandler());
+#endif
 
     DigitalInput digitalInput_7("DigitalPin 7", 7);
     NCInput NCInputDigital("N/C", InputType::DIGITAL);
@@ -159,6 +173,9 @@ void core_with_non_rt_stuff() {
         }
 
         mqttManager.periodic();
+#ifdef YALC_OTA_ENABLED
+        otaManager.periodic();
+#endif
     }
 
     internet.deinit();

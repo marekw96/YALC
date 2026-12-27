@@ -5,6 +5,7 @@ set -e
 TARGET="raspberry_pico_w"
 JOBS=$(nproc)
 CLEAN=0
+ENABLE_OTA="ON"
 
 # Colors for logging
 RED='\033[0;31m'
@@ -28,12 +29,14 @@ print_error() {
 while [[ "$#" -gt 0 ]]; do
     case $1 in
         --clean) CLEAN=1 ;;
+        --no-ota) ENABLE_OTA="OFF" ;;
         --jobs) JOBS="$2"; shift ;;
         --target) TARGET="$2"; shift ;;
         -h|--help)
             echo "Usage: $0 [options]"
             echo "Options:"
             echo "  --clean           Clean build directory before building"
+            echo "  --no-ota          Disable OTA bootloader and packaging (enabled by default)"
             echo "  --jobs N          Number of compilation threads (default: $(nproc))"
             echo "  --target NAME     Build target: raspberry_pico_w, linux, or mcp (default: raspberry_pico_w)"
             echo "  -h, --help        Show this help message"
@@ -85,7 +88,11 @@ mkdir -p build
 cd build
 
 print_info "Configuring CMake for target: $TARGET..."
-cmake -DCMAKE_BUILD_TYPE=Release -DTARGET="$TARGET" ..
+CMAKE_ARGS=(-DCMAKE_BUILD_TYPE=Release -DTARGET="$TARGET")
+if [ "$TARGET" == "raspberry_pico_w" ]; then
+    CMAKE_ARGS+=(-DYALC_ENABLE_OTA="$ENABLE_OTA")
+fi
+cmake "${CMAKE_ARGS[@]}" ..
 
 print_info "Compiling project (jobs: $JOBS)..."
 cmake --build . -- -j"$JOBS"
@@ -99,5 +106,11 @@ if [ "$TARGET" == "raspberry_pico_w" ]; then
         print_info "Generated ELF file: build/RpiPicoW_YALC.elf"
     else
         print_warn "Build finished, but UF2/ELF output file was not found directly in build root."
+    fi
+    if [ -f "RpiPicoW_YALC.ota.bin" ]; then
+        print_info "Generated OTA image: build/RpiPicoW_YALC.ota.bin"
+    fi
+    if [ -f "RpiPicoW_YALC_factory.uf2" ]; then
+        print_info "Generated factory UF2: build/RpiPicoW_YALC_factory.uf2"
     fi
 fi
