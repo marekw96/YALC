@@ -1,8 +1,11 @@
 {
   "mcpServers": {
     "yalc": {
-      "command": "./system/mcp/run_mcp.sh",
-      "args": []
+      "command": "bash",
+      "args": [
+        "-c",
+        "root=\"$(git rev-parse --show-toplevel 2>/dev/null)\" || { echo \"yalc-mcp: not inside a git repository (cwd=$PWD)\" >&2; exit 1; }; exec \"$root/system/mcp/run_mcp.sh\""
+      ]
     }
   }
 }

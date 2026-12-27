@@ -83,7 +83,8 @@ Do not print to stdout inside `yalc_mcp.py`. Stdout carries MCP stdio JSON-RPC f
 This repository ships an Antigravity project plugin at `.agents/plugins/yalc-mcp/`:
 
 - `plugin.json`: declares the `yalc-mcp` plugin.
-- `mcp_config.json`: registers the `yalc` stdio server via `./system/mcp/run_mcp.sh`.
+- `mcp_config.json`: registers the `yalc` stdio server by resolving the repo root via `git rev-parse --show-toplevel` and executing `system/mcp/run_mcp.sh`.
+  - If your MCP host spawns stdio servers from outside the repository, replace `command` with the absolute path to `system/mcp/run_mcp.sh` in your local config.
 
 For other MCP clients, configure an equivalent entry manually:
 
