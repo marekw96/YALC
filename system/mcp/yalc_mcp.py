@@ -3,11 +3,11 @@ import json
 import os
 import socket
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 SOCKET_PATH = os.environ.get("YALC_MCP_SOCKET", "/tmp/yalc_mcp.sock")
 
-mcp = FastMCP("yalc-mcp")
+mcp = MCPServer("yalc-mcp")
 
 
 def send_json(socket_path: str, payload: dict) -> dict:
@@ -38,6 +38,19 @@ def run(iterations: int) -> dict:
 
     payload = {
         "command": "run",
+        "iterations": iterations,
+    }
+    return send_json(SOCKET_PATH, payload)
+
+
+@mcp.tool()
+def skip(iterations: int) -> dict:
+    """Run the animation loop for N iterations and return frame metadata without LEDs."""
+    if iterations <= 0:
+        raise ValueError("iterations must be greater than 0")
+
+    payload = {
+        "command": "skip",
         "iterations": iterations,
     }
     return send_json(SOCKET_PATH, payload)

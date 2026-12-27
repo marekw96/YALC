@@ -17,6 +17,7 @@
 #include "commands/RunCommand.hpp"
 #include "commands/SetInputCommand.hpp"
 #include "commands/SetParameterCommand.hpp"
+#include "commands/SkipCommand.hpp"
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -138,6 +139,7 @@ int main(int argc, char* argv[]) {
 
     CommandDispatcher dispatcher;
     dispatcher.registerCommand(std::make_unique<RunCommand>());
+    dispatcher.registerCommand(std::make_unique<SkipCommand>());
     dispatcher.registerCommand(std::make_unique<GetParametersCommand>());
     dispatcher.registerCommand(std::make_unique<SetParameterCommand>());
     dispatcher.registerCommand(std::make_unique<GetInputsCommand>());
@@ -160,15 +162,19 @@ int main(int argc, char* argv[]) {
         if(ctx.iterationsToGo) {
             ctx.vm.periodic(diff);
 
-            auto to_text = [](const auto& led){ return std::format("0x{:02x}{:02x}{:02x}", led.data[0], led.data[1], led.data[2]); };
-            nlohmann::json leds = ctx.display.getPixels() | std::views::transform(to_text) | std::ranges::to<std::vector>();
-
-            ctx.recordedFrames.push_back({
+            nlohmann::json frame = {
                 {"iteration", ctx.iteration},
-                {"leds", std::move(leds)},
                 {"stdout", std::exchange(ctx.outputCapture.stdoutBuf, {})},
                 {"stderr", std::exchange(ctx.outputCapture.stderrBuf, {})},
-            });
+            };
+
+            if(ctx.runMode == RunMode::Run) {
+                auto to_text = [](const auto& led){ return std::format("0x{:02x}{:02x}{:02x}", led.data[0], led.data[1], led.data[2]); };
+                nlohmann::json leds = ctx.display.getPixels() | std::views::transform(to_text) | std::ranges::to<std::vector>();
+                frame["leds"] = std::move(leds);
+            }
+
+            ctx.recordedFrames.push_back(std::move(frame));
 
             --ctx.iterationsToGo;
             ++ctx.iteration;
@@ -176,7 +182,7 @@ int main(int argc, char* argv[]) {
             if(ctx.iterationsToGo == 0) {
                 const nlohmann::json reply = {
                     {"status", "ok"},
-                    {"command", "run"},
+                    {"command", ctx.runMode == RunMode::Run ? "run" : "skip"},
                     {"iterations", ctx.recordedFrames.size()},
                     {"frames", std::move(ctx.recordedFrames)},
                 };

@@ -9,24 +9,13 @@ std::string_view RunCommand::name() const {
 }
 
 std::optional<nlohmann::json> RunCommand::handle(ApplicationContext& ctx, const nlohmann::json& msg) const {
-    if(ctx.iterationsToGo > 0) {
-        return makeErrorResponse("Run already in progress");
+    uint32_t count = 0;
+    if(auto err = validateStepCommand(ctx, msg, count)) {
+        return err;
     }
 
-    if(!ctx.animationLoaded) {
-        return makeErrorResponse("No animation loaded; fix script errors and call reload_script");
-    }
-
-    if(!msg.contains("iterations") || !msg["iterations"].is_number_integer()) {
-        return makeErrorResponse("Missing integer field: iterations");
-    }
-
-    const auto count = msg["iterations"].get<int64_t>();
-    if(count <= 0) {
-        return makeErrorResponse("iterations must be greater than 0");
-    }
-
+    ctx.runMode = RunMode::Run;
     ctx.recordedFrames = nlohmann::json::array();
-    ctx.iterationsToGo = static_cast<uint32_t>(count);
+    ctx.iterationsToGo = count;
     return std::nullopt;
 }

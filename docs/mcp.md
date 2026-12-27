@@ -100,6 +100,7 @@ Example entry for an MCP client configuration:
 | Tool | Arguments | Action |
 |---|---|---|
 | `run` | `iterations: int` | Execute `N` simulation steps (`33333` us each) and return all frames. |
+| `skip` | `iterations: int` | Execute `N` simulation steps (`33333` us each) and return frame metadata without `leds`. |
 | `get_parameters` | none | Return parameter count, names, types, defaults, and current values. |
 | `set_parameter` | `name: str`, `value: str` | Set one color parameter using 6 hex digits (`RRGGBB`, no `#` or `0x`). |
 | `get_inputs` | none | Return input count, names, and types. |
@@ -129,6 +130,29 @@ Response (sent after all requested iterations complete):
     {"iteration": 0, "leds": ["0x000000", "0x000000"], "stdout": "", "stderr": ""},
     {"iteration": 1, "leds": ["0x400000", "0x000000"], "stdout": "tick\n", "stderr": ""},
     {"iteration": 2, "leds": ["0xff0000", "0x400000"], "stdout": "", "stderr": ""}
+  ]
+}
+```
+
+### `skip`
+
+Request:
+
+```json
+{"command": "skip", "iterations": 3}
+```
+
+Response (sent after all requested iterations complete):
+
+```json
+{
+  "status": "ok",
+  "command": "skip",
+  "iterations": 3,
+  "frames": [
+    {"iteration": 0, "stdout": "", "stderr": ""},
+    {"iteration": 1, "stdout": "tick\n", "stderr": ""},
+    {"iteration": 2, "stdout": "", "stderr": ""}
   ]
 }
 ```
@@ -257,11 +281,11 @@ Any failed validation returns:
 
 - `animationServer` handles one connected socket client at a time.
 - Simulation timestep is fixed at `33333` us (~30 FPS) per iteration.
-- Iteration counter persists across consecutive `run` calls.
-- `run`, `set_parameter`, `set_input`, and `reload_script` fail while another `run` is active.
+- Iteration counter persists across consecutive `run` and `skip` calls.
+- `run`, `skip`, `set_parameter`, `set_input`, and `reload_script` fail while another `run` or `skip` is active.
 - Only `color` parameters and `digital` inputs are supported.
 - Color parameter values must match exactly 6 hex digits (`RRGGBB`).
-- `run` stores every frame in memory before sending; keep `iterations` reasonable for large strips.
+- `run` and `skip` store every frame in memory before sending; keep `iterations` reasonable for large strips.
 - Call `reload_script` after editing the startup animation `.py` file.
 - If `reload_script` fails to compile or instantiate the script, the active animation is invalidated until a subsequent `reload_script` succeeds.
 - If the startup `.py` file is missing or empty during `reload_script`, the active animation remains intact.
