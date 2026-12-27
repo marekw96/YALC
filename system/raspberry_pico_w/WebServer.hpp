@@ -3,6 +3,7 @@
 #include "lwip/api.h"
 #include "lwip/tcp.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -182,11 +183,25 @@ struct Response {
 };
 
 typedef Response (*RequestHandlerFunc)(void* obj, const Request&);
+typedef std::optional<Response> (*StreamStartFunc)(void* obj, const Request&, uint32_t contentLength);
+typedef bool (*StreamChunkFunc)(void* obj, const uint8_t* data, size_t len);
+typedef Response (*StreamFinishFunc)(void* obj);
+typedef void (*StreamAbortFunc)(void* obj);
 
 struct RequestHandler {
     std::string uri;
     RequestHandlerFunc handler;
     void* handlerObject;
+};
+
+struct StreamRequestHandler {
+    std::string uri;
+    uint32_t methods = MethodType::POST;
+    StreamStartFunc onStart = nullptr;
+    StreamChunkFunc onChunk = nullptr;
+    StreamFinishFunc onFinish = nullptr;
+    StreamAbortFunc onAbort = nullptr;
+    void* handlerObject = nullptr;
 };
 
 static void debug_print(const Request& request) {
@@ -214,13 +229,16 @@ class WebServer {
 public:
     bool init(uint16_t port);
     void registerHandler(RequestHandler handler);
+    void registerStreamHandler(StreamRequestHandler handler);
     void registerDefaultHandler(RequestHandler handler);
 
 private:
     tcp_pcb* socket;
     std::vector<RequestHandler> handlers;
+    std::vector<StreamRequestHandler> streamHandlers;
     RequestHandler defaultHandler;
 
 public:
     Response prepareResponse(tcp_pcb* pcb, const Request& request);
+    const StreamRequestHandler* findStreamHandler(const std::string& uri, MethodType method) const;
 };

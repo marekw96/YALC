@@ -17,6 +17,10 @@ struct httpState {
     uint32_t parsed;
     uint32_t payloadSize;
     ParseResult parseResult;
+    bool streamActive;
+    bool responseSent;
+    const StreamRequestHandler* streamHandler;
+    uint32_t streamRemaining;
 };
 
 const char* to_char(ParseResult result){
@@ -399,8 +403,42 @@ Response WebServer::prepareResponse(tcp_pcb* pcb, const Request& request) {
     return defaultHandler.handler(defaultHandler.handlerObject, request);
 }
 
+const StreamRequestHandler* WebServer::findStreamHandler(const std::string& uri, MethodType method) const {
+    for (const auto& handler : streamHandlers) {
+        if ((handler.methods & static_cast<uint32_t>(method)) == 0) {
+            continue;
+        }
+        auto pattern = handler.uri;
+        bool capture = false;
+        if (pattern.size() >= 2 && pattern.back() == '*') {
+            pattern.pop_back();
+            pattern.pop_back();
+            capture = true;
+        }
+        if (capture ? uri.find(pattern) == 0 : pattern == uri) {
+            return &handler;
+        }
+    }
+    return nullptr;
+}
+
+static const char* statusReason(ResponseCode code) {
+    switch (code) {
+        case ResponseCode::OK: return "OK";
+        case ResponseCode::BAD_REQUEST: return "Bad Request";
+        case ResponseCode::NOT_FOUND: return "Not Found";
+        case ResponseCode::CONFLICT: return "Conflict";
+        case ResponseCode::LENGTH_REQUIRED: return "Length Required";
+        case ResponseCode::REQUEST_ENTITY_TOO_LARGE: return "Payload Too Large";
+        case ResponseCode::INTERNAL_SERVER_ERROR: return "Internal Server Error";
+        case ResponseCode::INSUFFICIENT_STORAGE: return "Insufficient Storage";
+        default: return "OK";
+    }
+}
+
 static err_t sendHeaders(tcp_pcb* pcb, const Response& response) {
-    std::string headers = "HTTP/1.1 200 OK\r\n"
+    std::string headers = "HTTP/1.1 " + std::to_string(static_cast<int>(response.code)) + " "
+                          + statusReason(response.code) + "\r\n"
                           "Server: YALC webserver\r\n";
 
     for(const auto& header: response.headers)
@@ -471,6 +509,49 @@ static ParseProgress parsePOST(char* data, uint32_t size, Request& request) {
     return result;
 }
 
+static void sendFinalResponse(tcp_pcb* pcb, httpState* hs, const Response& response) {
+    hs->streamActive = false;
+    hs->streamHandler = nullptr;
+    hs->streamRemaining = 0;
+    hs->responseSent = true;
+    sendHeaders(pcb, response);
+    sendResponse(pcb, response);
+}
+
+static bool feedStreamBytes(tcp_pcb* pcb, httpState* hs, const uint8_t* data, size_t len) {
+    if (len == 0 || hs->streamRemaining == 0) {
+        return true;
+    }
+    const size_t accepted = len < hs->streamRemaining ? len : hs->streamRemaining;
+    if (!hs->streamHandler->onChunk(hs->streamHandler->handlerObject, data, accepted)) {
+        Response response = hs->streamHandler->onFinish(hs->streamHandler->handlerObject);
+        sendFinalResponse(pcb, hs, response);
+        return false;
+    }
+    hs->streamRemaining -= static_cast<uint32_t>(accepted);
+    return true;
+}
+
+static bool feedStreamFromPbuf(tcp_pcb* pcb, httpState* hs, pbuf* p, uint32_t startOffset) {
+    uint8_t chunkBuf[512];
+    uint32_t offset = startOffset;
+    while (offset < p->tot_len && hs->streamActive && hs->streamRemaining > 0) {
+        uint32_t toRead = p->tot_len - offset;
+        if (toRead > sizeof(chunkBuf)) {
+            toRead = sizeof(chunkBuf);
+        }
+        if (toRead > hs->streamRemaining) {
+            toRead = hs->streamRemaining;
+        }
+        pbuf_copy_partial(p, chunkBuf, static_cast<u16_t>(toRead), static_cast<u16_t>(offset));
+        if (!feedStreamBytes(pcb, hs, chunkBuf, toRead)) {
+            return false;
+        }
+        offset += toRead;
+    }
+    return true;
+}
+
 static err_t http_recv(void *arg, tcp_pcb *pcb, pbuf *p, err_t err)
 {
     httpState *hs = (httpState *)arg;
@@ -483,11 +564,25 @@ static err_t http_recv(void *arg, tcp_pcb *pcb, pbuf *p, err_t err)
             tcp_recved(pcb, p->tot_len);
             pbuf_free(p);
         }
-        if (hs == NULL) {
-            /* this should not happen, only to be robust */
-        }
-
         close_connection(pcb, hs);
+        return ERR_OK;
+    }
+
+    if (hs->responseSent) {
+        tcp_recved(pcb, p->tot_len);
+        pbuf_free(p);
+        return ERR_OK;
+    }
+
+    if (hs->streamActive) {
+        hs->tries = 0;
+        const bool ok = feedStreamFromPbuf(pcb, hs, p, 0);
+        tcp_recved(pcb, p->tot_len);
+        pbuf_free(p);
+        if (ok && hs->streamActive && hs->streamRemaining == 0) {
+            Response response = hs->streamHandler->onFinish(hs->streamHandler->handlerObject);
+            sendFinalResponse(pcb, hs, response);
+        }
         return ERR_OK;
     }
 
@@ -498,33 +593,103 @@ static err_t http_recv(void *arg, tcp_pcb *pcb, pbuf *p, err_t err)
         pbuf_copy_partial(p, hs->payload + hs->payloadSize, toCopy, 0);
         hs->payloadSize += toCopy;
     }
-    tcp_recved(pcb, p->tot_len);
-    pbuf_free(p);
     hs->payload[hs->payloadSize] = 0;
-    //printf("PAYLOAD[%d]\n%s\n------------\n", hs->payloadSize, hs->payload);
 
     Request request;
     auto result = parseHeaders(hs->payload, hs->payloadSize, request);
     hs->parsed = result.end_at;
-    //printf("hs->parsed: %d\n", hs->parsed);
-    //printf("hs->payloadSize: %d\n", hs->payloadSize);
     printRequestLight(request);
+
+    if(result.result == ParseResult::DONE) {
+        const StreamRequestHandler* streamHandler =
+            hs->webserver->findStreamHandler(request.uri, request.method);
+        if (streamHandler != nullptr) {
+            uint32_t contentLength = 0;
+            bool hasContentLength = false;
+            bool invalidLength = false;
+            for (const auto& header : request.headers) {
+                if (equalsIgnoreCase(header.name, "Content-Length")) {
+                    hasContentLength = true;
+                    auto parsedLength = to_uint32(header.value);
+                    if (!parsedLength) {
+                        invalidLength = true;
+                    } else {
+                        contentLength = *parsedLength;
+                    }
+                    break;
+                }
+            }
+
+            if (!hasContentLength || invalidLength) {
+                tcp_recved(pcb, p->tot_len);
+                pbuf_free(p);
+                Response resp;
+                resp.code = hasContentLength ? ResponseCode::BAD_REQUEST : ResponseCode::LENGTH_REQUIRED;
+                resp.headers.push_back({"Content-Type", "application/json"});
+                resp.write(hasContentLength
+                    ? "{\"status\":\"error\",\"msg\":\"invalid Content-Length\"}"
+                    : "{\"status\":\"error\",\"msg\":\"Content-Length required\"}");
+                sendFinalResponse(pcb, hs, resp);
+                return ERR_OK;
+            }
+
+            auto startErr = streamHandler->onStart(streamHandler->handlerObject, request, contentLength);
+            if (startErr.has_value()) {
+                tcp_recved(pcb, p->tot_len);
+                pbuf_free(p);
+                sendFinalResponse(pcb, hs, *startErr);
+                return ERR_OK;
+            }
+
+            hs->streamActive = true;
+            hs->streamHandler = streamHandler;
+            hs->streamRemaining = contentLength;
+            hs->tries = 0;
+
+            bool ok = true;
+            if (hs->payloadSize > hs->parsed) {
+                ok = feedStreamBytes(
+                    pcb,
+                    hs,
+                    reinterpret_cast<const uint8_t*>(hs->payload + hs->parsed),
+                    hs->payloadSize - hs->parsed);
+            }
+            if (ok && hs->streamActive && toCopy < p->tot_len) {
+                ok = feedStreamFromPbuf(pcb, hs, p, toCopy);
+            }
+
+            tcp_recved(pcb, p->tot_len);
+            pbuf_free(p);
+
+            if (ok && hs->streamActive && hs->streamRemaining == 0) {
+                Response response = hs->streamHandler->onFinish(hs->streamHandler->handlerObject);
+                sendFinalResponse(pcb, hs, response);
+            }
+            return ERR_OK;
+        }
+    }
+
+    tcp_recved(pcb, p->tot_len);
+    pbuf_free(p);
 
     if(result.result == ParseResult::DONE && request.method == MethodType::POST) {
         result = parsePOST(hs->payload + hs->parsed, hs->payloadSize - hs->parsed, request);
     }
 
-    // printf("result.result: %s\n", to_char(result.result));
-
     if(result.result == ParseResult::DONE) {
-        //debug_print(request);
         auto response = hs->webserver->prepareResponse(pcb, request);
-
-        sendHeaders(pcb, response);
-        sendResponse(pcb, response);
+        sendFinalResponse(pcb, hs, response);
     }
 
     return ERR_OK;
+}
+
+static void abortStreamIfActive(httpState* hs) {
+    if (hs != NULL && hs->streamActive && hs->streamHandler != nullptr && hs->streamHandler->onAbort != nullptr) {
+        hs->streamActive = false;
+        hs->streamHandler->onAbort(hs->streamHandler->handlerObject);
+        hs->streamHandler = nullptr;
+    }
 }
 
 static void http_err(void *arg, err_t err)
@@ -533,6 +698,7 @@ static void http_err(void *arg, err_t err)
     printf("http_err\n");
 
     if (hs != NULL) {
+        abortStreamIfActive(hs);
         mem_free(hs);
     }
 }
@@ -550,7 +716,10 @@ static err_t close_connection(tcp_pcb* pcb, httpState * hs, bool abort) {
         tcp_abort(pcb);
     }
 
-    mem_free(hs);
+    abortStreamIfActive(hs);
+    if (hs != NULL) {
+        mem_free(hs);
+    }
 
     return ERR_OK;
 }
@@ -564,7 +733,8 @@ static err_t http_poll(void *arg, tcp_pcb *pcb)
         return close_connection(pcb, hs);
     }
 
-    if(hs->tries == 5){
+    const int maxTries = hs->streamActive ? 20 : 5;
+    if(hs->tries >= maxTries){
         printf("Max tries. Closing\n");
         return close_connection(pcb, hs);
     }
@@ -577,9 +747,8 @@ static err_t http_poll(void *arg, tcp_pcb *pcb)
 static err_t http_sent(void *arg, tcp_pcb *pcb, u16_t len)
 {
     httpState *hs = (httpState *)arg;
-    //printf("http_sent\n");
 
-    if (hs == NULL) {
+    if (hs == NULL || !hs->responseSent) {
         return ERR_OK;
     }
 
@@ -608,6 +777,10 @@ static err_t tcp_accept(void *arg, tcp_pcb *newpcb, err_t err)
     state->parseResult = ParseResult::IN_PROGRESS;
     state->payloadSize = 0;
     state->parsed = 0;
+    state->streamActive = false;
+    state->responseSent = false;
+    state->streamHandler = nullptr;
+    state->streamRemaining = 0;
     tcp_arg(newpcb, state);
 
     tcp_recv(newpcb, http_recv);
@@ -657,6 +830,11 @@ bool WebServer::init(uint16_t port)
 void WebServer::registerHandler(RequestHandler handler)
 {
     handlers.push_back(handler);
+}
+
+void WebServer::registerStreamHandler(StreamRequestHandler handler)
+{
+    streamHandlers.push_back(handler);
 }
 
 void WebServer::registerDefaultHandler(RequestHandler handler)
