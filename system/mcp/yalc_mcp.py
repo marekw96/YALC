@@ -7,7 +7,14 @@ from mcp.server.mcpserver import MCPServer
 
 SOCKET_PATH = os.environ.get("YALC_MCP_SOCKET", "/tmp/yalc_mcp.sock")
 
-mcp = MCPServer("yalc-mcp")
+mcp = MCPServer(
+    "yalc-mcp",
+    instructions=(
+        "Keep animation scripts under ~11 KB for Pico W upload. "
+        "WebServer caps the full HTTP request at 12,287 bytes, "
+        "including headers and URL-encoded form data."
+    ),
+)
 
 
 def send_json(socket_path: str, payload: dict) -> dict:

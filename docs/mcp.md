@@ -289,3 +289,4 @@ Any failed validation returns:
 - Call `reload_script` after editing the startup animation `.py` file.
 - If `reload_script` fails to compile or instantiate the script, the active animation is invalidated until a subsequent `reload_script` succeeds.
 - If the startup `.py` file is missing or empty during `reload_script`, the active animation remains intact.
+- Keep animation scripts under ~11 KB for Pico W upload. `WebServer` caps the full HTTP request at 12,287 bytes, including headers and URL-encoded form data. `animationServer` does not enforce this limit.
