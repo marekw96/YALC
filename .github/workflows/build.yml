@@ -78,8 +78,13 @@ jobs:
       - name: Verify build outputs
         run: |
           ls -la build/
-          for ext in uf2 elf bin; do
-            file="build/RpiPicoW_YALC.${ext}"
+          for file in \
+            build/RpiPicoW_YALC.uf2 \
+            build/RpiPicoW_YALC.elf \
+            build/RpiPicoW_YALC.bin \
+            build/RpiPicoW_YALC.ota.bin \
+            build/RpiPicoW_YALC_factory.bin \
+            build/RpiPicoW_YALC_factory.uf2; do
             if [ -f "$file" ]; then
               echo "Found $file"
             else
@@ -96,6 +101,9 @@ jobs:
             build/RpiPicoW_YALC.uf2
             build/RpiPicoW_YALC.elf
             build/RpiPicoW_YALC.bin
+            build/RpiPicoW_YALC.ota.bin
+            build/RpiPicoW_YALC_factory.bin
+            build/RpiPicoW_YALC_factory.uf2
           if-no-files-found: warn
           retention-days: 30
 
@@ -112,6 +120,8 @@ jobs:
             "build/RpiPicoW_YALC.uf2"
             "build/RpiPicoW_YALC.elf"
             "build/RpiPicoW_YALC.bin"
+            "build/RpiPicoW_YALC.ota.bin"
+            "build/RpiPicoW_YALC_factory.uf2"
           )
 
           if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then

@@ -1,5 +1,8 @@
 message("Raspberry pico-w build")
 
+option(YALC_ENABLE_OTA "Build with OTA bootloader, compressed staging slot, and web updater" ON)
+message(STATUS "YALC_ENABLE_OTA: ${YALC_ENABLE_OTA}")
+
 include("${PROJECT_SOURCE_DIR}/pythonAnimations/animations.cmake")
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
@@ -78,6 +81,13 @@ list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/MqttManager.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/Application.cpp")
 list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/WebSerialConfig.cpp")
 
+if(YALC_ENABLE_OTA)
+    add_subdirectory("system/raspberry_pico_w/bootloader")
+    list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/ota/OtaState.cpp")
+    list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/OtaManager.cpp")
+    list(APPEND "RPI_PICO_W_SRC" "system/raspberry_pico_w/webpages/OtaPage.cpp")
+endif()
+
 add_executable(RpiPicoW_YALC ${RPI_PICO_W_SRC})
 add_dependencies(RpiPicoW_YALC generate_animation_headers generate_static_headers generate_build_info)
 
@@ -90,3 +100,41 @@ pico_add_extra_outputs(RpiPicoW_YALC)
 pico_generate_pio_header(RpiPicoW_YALC ${CMAKE_CURRENT_LIST_DIR}/ws2812/ws2812.pio)
 pico_enable_stdio_usb(RpiPicoW_YALC 1)
 pico_enable_stdio_uart(RpiPicoW_YALC 0)
+
+if(YALC_ENABLE_OTA)
+    target_compile_definitions(RpiPicoW_YALC PRIVATE YALC_OTA_ENABLED=1)
+    pico_add_linker_script_override_path(RpiPicoW_YALC
+        "${CMAKE_CURRENT_LIST_DIR}/ota/ld"
+        FILES pico_flash_region.ld
+    )
+
+    set(OTA_IMAGE_OUT "${PROJECT_BINARY_DIR}/RpiPicoW_YALC.ota.bin")
+    set(OTA_FACTORY_BIN_OUT "${PROJECT_BINARY_DIR}/RpiPicoW_YALC_factory.bin")
+    set(OTA_FACTORY_UF2_OUT "${PROJECT_BINARY_DIR}/RpiPicoW_YALC_factory.uf2")
+
+    add_custom_target(package_ota ALL
+        COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/pack_ota.py" pack
+            --input "$<TARGET_FILE_DIR:RpiPicoW_YALC>/RpiPicoW_YALC.bin"
+            --output "${OTA_IMAGE_OUT}"
+            --repo-dir "${PROJECT_SOURCE_DIR}"
+        COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/pack_ota.py" factory
+            --bootloader "$<TARGET_FILE_DIR:RpiPicoW_Bootloader>/RpiPicoW_Bootloader.bin"
+            --app "$<TARGET_FILE_DIR:RpiPicoW_YALC>/RpiPicoW_YALC.bin"
+            --output-bin "${OTA_FACTORY_BIN_OUT}"
+            --output-uf2 "${OTA_FACTORY_UF2_OUT}"
+        COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/pack_ota.py" report
+            --bootloader "$<TARGET_FILE_DIR:RpiPicoW_Bootloader>/RpiPicoW_Bootloader.bin"
+            --app "$<TARGET_FILE_DIR:RpiPicoW_YALC>/RpiPicoW_YALC.bin"
+            --ota "${OTA_IMAGE_OUT}"
+            --factory-uf2 "${OTA_FACTORY_UF2_OUT}"
+        DEPENDS RpiPicoW_YALC RpiPicoW_Bootloader "${PROJECT_SOURCE_DIR}/tools/pack_ota.py"
+        COMMENT "Packaging OTA image and combined factory UF2..."
+        VERBATIM
+    )
+else()
+    add_custom_command(TARGET RpiPicoW_YALC POST_BUILD
+        COMMAND Python3::Interpreter "${PROJECT_SOURCE_DIR}/tools/pack_ota.py" report
+            --app "$<TARGET_FILE_DIR:RpiPicoW_YALC>/RpiPicoW_YALC.bin"
+        VERBATIM
+    )
+endif()
