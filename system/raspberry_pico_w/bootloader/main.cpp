@@ -4,7 +4,9 @@
 
 #include "hardware/flash.h"
 #include "hardware/regs/addressmap.h"
+#include "hardware/structs/nvic.h"
 #include "hardware/structs/scb.h"
+#include "hardware/structs/systick.h"
 #include "hardware/structs/watchdog.h"
 #include "hardware/sync.h"
 #include "hardware/watchdog.h"
@@ -110,9 +112,19 @@ bool isActiveVectorTableValid() {
     const uint32_t resetHandler = vec[1];
 
     __asm volatile("cpsid i" ::: "memory");
+    systick_hw->csr = 0;
+    systick_hw->rvr = 0;
+    systick_hw->cvr = 0;
+    nvic_hw->icer = 0xFFFFFFFFu;
+    nvic_hw->icpr = 0xFFFFFFFFu;
     scb_hw->vtor = ota::ACTIVE_VEC_ADDR;
     __asm volatile(
+        "dsb\n"
+        "isb\n"
         "msr msp, %0\n"
+        "isb\n"
+        // Re-enable IRQs because pico-sdk crt0 assumes reset PRIMASK == 0.
+        "cpsie i\n"
         "bx %1\n"
         :
         : "r"(msp), "r"(resetHandler)
