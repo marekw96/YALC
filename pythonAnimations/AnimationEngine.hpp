@@ -23,11 +23,20 @@ class AnimationEngine {
             initHooks();
         }
 
+        using OutputCallback = void (*)(void* ctx, const char* str, size_t len);
+
         AnimationEngine(const AnimationEngine&) = delete;
         AnimationEngine& operator=(const AnimationEngine&) = delete;
 
         ~AnimationEngine() {
             deinit();
+        }
+
+        // Set callbacks for VM stdout and uncaught exception output; nullptr falls back to platform stdout.
+        void setOutputHandlers(void* ctx, OutputCallback onStdout, OutputCallback onError) {
+            hooks.output_ctx = ctx;
+            hooks.on_stdout = onStdout;
+            hooks.on_error = onError;
         }
 
         void deinit() {
@@ -58,19 +67,24 @@ class AnimationEngine {
             initDone = true;
         }
 
-        void changeAnimation(const std::string& code) {
+        bool changeAnimation(const std::string& code) {
             deinit();
             init();
-            createAnimation(code);
+            moduleName.clear();
+            parameters.clear();
+            inputs.clear();
+            return createAnimation(code);
         }
 
         void periodic(Duration diff) {
             this->exec(std::string("currentAnimation.periodic(" + std::to_string(diff.asMicroseconds()) + ")"));
         }
 
-        void createAnimation(const std::string& code) {
-            this->exec(code);
-            this->exec("currentAnimation = create()");
+        bool createAnimation(const std::string& code) {
+            if(!this->exec(code)) {
+                return false;
+            }
+            return this->exec("currentAnimation = create()");
         }
 
         const std::string getModuleName() {
@@ -156,8 +170,8 @@ class AnimationEngine {
             this->exec(YALCAnimation_py);
         }
 
-        void exec(const std::string& code) {
-            mp_embed_exec_str_ctx(vmCtx.get(), code.c_str());
+        bool exec(const std::string& code) {
+            return yalc_vm_exec_str_ctx(vmCtx.get(), code.c_str()) == 0;
         }
 
 

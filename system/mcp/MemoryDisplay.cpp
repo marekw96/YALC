@@ -41,6 +41,15 @@ void MemoryDisplay::setPixel(uint32_t pixel, uint8_t r, uint8_t g, uint8_t b)
     pixels[pixel].data[2] = b;
 }
 
+void MemoryDisplay::clear()
+{
+    for (auto& pixel : pixels) {
+        pixel.data[0] = 0;
+        pixel.data[1] = 0;
+        pixel.data[2] = 0;
+    }
+}
+
 const std::vector<MemoryDisplay::PixelData8Bit>& MemoryDisplay::getPixels() const
 {
     return pixels;
