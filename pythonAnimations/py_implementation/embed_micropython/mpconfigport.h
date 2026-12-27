@@ -33,3 +33,14 @@
 #define MICROPY_PY_RANDOM                       (1)
 #define MICROPY_PY_OS_URANDOM                   (1)
 #define MICROPY_PY_RANDOM_EXTRA_FUNCS           (1)
+
+// Route platform print output through YALC VM hooks.
+#include <stddef.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+void yalc_vm_print_strn(const char *str, size_t len);
+#ifdef __cplusplus
+}
+#endif
+#define MP_PLAT_PRINT_STRN(str, len) yalc_vm_print_strn(str, len)

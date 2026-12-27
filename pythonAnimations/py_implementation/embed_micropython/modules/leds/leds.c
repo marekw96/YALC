@@ -2,13 +2,62 @@
 #include "py/obj.h"
 #include "py/runtime.h"
 #include "py/builtin.h"
+#include "py/compile.h"
+#include "py/mphal.h"
+#include "py/mpprint.h"
 #include "port/micropython_embed.h"
 #include "YALC_VMHooks.h"
 
 #include <stdio.h>
+#include <string.h>
 
 static const YALC_VMHooks* get_hooks(void) {
+    if (mp_embed_get_context() == NULL) {
+        return NULL;
+    }
     return (const YALC_VMHooks*)mp_embed_get_user_data();
+}
+
+void yalc_vm_print_strn(const char *str, size_t len) {
+    const YALC_VMHooks* hooks = get_hooks();
+    if (hooks != NULL && hooks->on_stdout != NULL) {
+        hooks->on_stdout(hooks->output_ctx, str, len);
+    } else {
+        mp_hal_stdout_tx_strn_cooked(str, len);
+    }
+}
+
+static void yalc_vm_error_print_strn(void *data, const char *str, size_t len) {
+    const YALC_VMHooks* hooks = (const YALC_VMHooks*)data;
+    if (hooks != NULL && hooks->on_error != NULL) {
+        hooks->on_error(hooks->output_ctx, str, len);
+    } else {
+        mp_hal_stdout_tx_strn_cooked(str, len);
+    }
+}
+
+// Executes Python source on ctx and routes uncaught exceptions to on_error.
+int yalc_vm_exec_str_ctx(mp_embed_ctx_t *ctx, const char *src) {
+    int had_error = 0;
+    mp_embed_ctx_t *prev = mp_embed_get_context();
+    mp_embed_set_context(ctx);
+#if MICROPY_ENABLE_COMPILER
+    nlr_buf_t nlr;
+    if (nlr_push(&nlr) == 0) {
+        mp_lexer_t *lex = mp_lexer_new_from_str_len(MP_QSTR__lt_stdin_gt_, src, strlen(src), 0);
+        qstr source_name = lex->source_name;
+        mp_parse_tree_t parse_tree = mp_parse(lex, MP_PARSE_FILE_INPUT);
+        mp_obj_t module_fun = mp_compile(&parse_tree, source_name, true);
+        mp_call_function_0(module_fun);
+        nlr_pop();
+    } else {
+        had_error = 1;
+        const mp_print_t err_print = { (void*)get_hooks(), yalc_vm_error_print_strn };
+        mp_obj_print_exception(&err_print, (mp_obj_t)nlr.ret_val);
+    }
+#endif
+    mp_embed_set_context(prev);
+    return had_error;
 }
 
 // This is the function which will be called from Python as leds.set_pixel_id_r_g_b(id, r, g, b).

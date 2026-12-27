@@ -4,6 +4,7 @@
 #include <string>
 
 #include <cstdint>
+#include <cstdio>
 #include "Time.hpp"
 #include "../../pythonAnimations/AnimationEngine.hpp"
 #include "MemoryDisplay.hpp"
@@ -17,6 +18,24 @@
 #include <print>
 #include <string_view>
 #include <ranges>
+#include <utility>
+
+struct OutputCapture {
+    std::string stdoutBuf;
+    std::string stderrBuf;
+};
+
+void onVmStdout(void* ctx, const char* str, size_t len) {
+    auto* capture = static_cast<OutputCapture*>(ctx);
+    capture->stdoutBuf.append(str, len);
+    std::fwrite(str, 1, len, stdout);
+}
+
+void onVmError(void* ctx, const char* str, size_t len) {
+    auto* capture = static_cast<OutputCapture*>(ctx);
+    capture->stderrBuf.append(str, len);
+    std::fwrite(str, 1, len, stderr);
+}
 
 bool isValidHexColor(std::string_view value) {
     return value.size() == 6 &&
@@ -305,7 +324,9 @@ int main(int argc, char* argv[]) {
 
     Time time;
     MemoryDisplay memoryDisplay(ledStringLength);
+    OutputCapture outputCapture;
     AnimationEngine vm(memoryDisplay);
+    vm.setOutputHandlers(&outputCapture, onVmStdout, onVmError);
 
     vm.init();
     vm.createAnimation(animationCode);
@@ -346,6 +367,8 @@ int main(int argc, char* argv[]) {
             recordedFrames.push_back({
                 {"iteration", iteration},
                 {"leds", std::move(leds)},
+                {"stdout", std::exchange(outputCapture.stdoutBuf, {})},
+                {"stderr", std::exchange(outputCapture.stderrBuf, {})},
             });
 
             --iterationsToGo;

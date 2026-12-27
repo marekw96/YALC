@@ -123,9 +123,9 @@ Response (sent after all requested iterations complete):
   "command": "run",
   "iterations": 3,
   "frames": [
-    {"iteration": 0, "leds": ["0x000000", "0x000000"]},
-    {"iteration": 1, "leds": ["0x400000", "0x000000"]},
-    {"iteration": 2, "leds": ["0xff0000", "0x400000"]}
+    {"iteration": 0, "leds": ["0x000000", "0x000000"], "stdout": "", "stderr": ""},
+    {"iteration": 1, "leds": ["0x400000", "0x000000"], "stdout": "tick\n", "stderr": ""},
+    {"iteration": 2, "leds": ["0xff0000", "0x400000"], "stdout": "", "stderr": ""}
   ]
 }
 ```

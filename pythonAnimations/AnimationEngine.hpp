@@ -23,11 +23,20 @@ class AnimationEngine {
             initHooks();
         }
 
+        using OutputCallback = void (*)(void* ctx, const char* str, size_t len);
+
         AnimationEngine(const AnimationEngine&) = delete;
         AnimationEngine& operator=(const AnimationEngine&) = delete;
 
         ~AnimationEngine() {
             deinit();
+        }
+
+        // Set callbacks for VM stdout and uncaught exception output; nullptr falls back to platform stdout.
+        void setOutputHandlers(void* ctx, OutputCallback onStdout, OutputCallback onError) {
+            hooks.output_ctx = ctx;
+            hooks.on_stdout = onStdout;
+            hooks.on_error = onError;
         }
 
         void deinit() {
@@ -156,8 +165,8 @@ class AnimationEngine {
             this->exec(YALCAnimation_py);
         }
 
-        void exec(const std::string& code) {
-            mp_embed_exec_str_ctx(vmCtx.get(), code.c_str());
+        bool exec(const std::string& code) {
+            return yalc_vm_exec_str_ctx(vmCtx.get(), code.c_str()) == 0;
         }
 
 
