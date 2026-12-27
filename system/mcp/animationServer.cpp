@@ -14,6 +14,7 @@
 #include "commands/GetInputsCommand.hpp"
 #include "commands/GetParametersCommand.hpp"
 #include "commands/ReloadScriptCommand.hpp"
+#include "commands/QuitCommand.hpp"
 #include "commands/RunCommand.hpp"
 #include "commands/SetInputCommand.hpp"
 #include "commands/SetParameterCommand.hpp"
@@ -96,12 +97,6 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    UnixSocketServer server(socketPath);
-    if(!server.isListening()) {
-        return 1;
-    }
-    std::println("Listening on Unix socket: {}", server.path());
-
     Time time;
     MemoryDisplay memoryDisplay(ledStringLength);
     OutputCapture outputCapture;
@@ -113,6 +108,13 @@ int main(int argc, char* argv[]) {
         std::cerr << "Failed to load animation script: " << animationFile << std::endl;
         return 1;
     }
+
+    // Bind only after the script loads so failed starts leave existing sockets untouched.
+    UnixSocketServer server(socketPath);
+    if(!server.isListening()) {
+        return 1;
+    }
+    std::println("Listening on Unix socket: {}", server.path());
     auto moduleName = vm.getModuleName();
     std::cout << "Module name is: " << moduleName << std::endl;
 
@@ -145,6 +147,7 @@ int main(int argc, char* argv[]) {
     dispatcher.registerCommand(std::make_unique<GetInputsCommand>());
     dispatcher.registerCommand(std::make_unique<SetInputCommand>());
     dispatcher.registerCommand(std::make_unique<ReloadScriptCommand>());
+    dispatcher.registerCommand(std::make_unique<QuitCommand>());
 
     // Use steady_clock so wall-clock adjustments cannot trigger early exit.
     auto lastActivity = std::chrono::steady_clock::now();
@@ -156,6 +159,12 @@ int main(int argc, char* argv[]) {
             if(auto reply = dispatcher.dispatch(ctx, *raw)) {
                 server.sendMessage(reply->dump());
             }
+            if(ctx.shouldEnd) {
+                break;
+            }
+        }
+        if(ctx.shouldEnd) {
+            break;
         }
 
         auto diff = Duration(33333);

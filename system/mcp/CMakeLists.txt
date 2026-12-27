@@ -25,6 +25,7 @@ list(APPEND "MCP_SRC" "system/mcp/commands/SetParameterCommand.cpp")
 list(APPEND "MCP_SRC" "system/mcp/commands/GetInputsCommand.cpp")
 list(APPEND "MCP_SRC" "system/mcp/commands/SetInputCommand.cpp")
 list(APPEND "MCP_SRC" "system/mcp/commands/ReloadScriptCommand.cpp")
+list(APPEND "MCP_SRC" "system/mcp/commands/QuitCommand.cpp")
 list(APPEND "MCP_SRC" "pythonAnimations/AnimationEngine.cpp")
 
 add_executable(animationServer "system/mcp/animationServer.cpp" ${MCP_SRC})

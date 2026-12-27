@@ -40,7 +40,7 @@ CC=gcc CXX=g++ ./build.sh --target mcp --clean
 
 ## Run `animationServer`
 
-Start the server before calling MCP tools:
+Start `animationServer` manually (optional when using MCP `start`):
 
 ```bash
 ./build/animationServer pythonAnimations/animations/FallingStarColor.py --length 30 --socket /tmp/yalc_mcp.sock
@@ -53,7 +53,7 @@ Arguments:
 - `--socket PATH`: Unix socket path (default: `/tmp/yalc_mcp.sock`).
 - `--idle-timeout SECONDS`: exit after `SECONDS` without incoming MCP messages (`0` disables timeout, default: `600`).
 
-The server validates the animation file before binding the socket.
+The server validates and initializes the animation script before binding the socket.
 
 ## Run `yalc_mcp.py`
 
@@ -68,18 +68,24 @@ pip install mcp
 Run the MCP bridge manually:
 
 ```bash
-YALC_MCP_SOCKET=/tmp/yalc_mcp.sock system/mcp/.venv/bin/python system/mcp/yalc_mcp.py
+YALC_MCP_SOCKET=/tmp/yalc_mcp.sock ./system/mcp/run_mcp.sh
 ```
 
 Environment variables:
 
-- `YALC_MCP_SOCKET`: Unix socket path (default: `/tmp/yalc_mcp.sock`).
+- `YALC_MCP_SOCKET`: default Unix socket path (default: `/tmp/yalc_mcp.sock`).
+- `YALC_ANIMATION_SERVER`: path to `animationServer` binary used by `start` (default: `build/animationServer`).
 
 Do not print to stdout inside `yalc_mcp.py`. Stdout carries MCP stdio JSON-RPC frames.
 
-## MCP Client Configuration
+## Antigravity Plugin Configuration
 
-Example entry for an MCP client configuration:
+This repository ships an Antigravity project plugin at `.agents/plugins/yalc-mcp/`:
+
+- `plugin.json`: declares the `yalc-mcp` plugin.
+- `mcp_config.json`: registers the `yalc` stdio server via `./system/mcp/run_mcp.sh`.
+
+For other MCP clients, configure an equivalent entry manually:
 
 ```json
 {
@@ -99,6 +105,8 @@ Example entry for an MCP client configuration:
 
 | Tool | Arguments | Action |
 |---|---|---|
+| `start` | `animation_file: str`, `length: int = 100`, `idle_timeout: int = 600`, `socket_path: str \| None = None` | Launch `animationServer`, wait until the Unix socket accepts connections, and target that socket. |
+| `stop` | none | Send `quit` to the active server, fall back to `SIGTERM`/`SIGKILL` for the managed process, and reset the active socket. |
 | `run` | `iterations: int` | Execute `N` simulation steps (`33333` us each) and return all frames. |
 | `skip` | `iterations: int` | Execute `N` simulation steps (`33333` us each) and return frame metadata without `leds`. |
 | `get_parameters` | none | Return parameter count, names, types, defaults, and current values. |
@@ -261,6 +269,22 @@ Response on script load failure (active animation is invalidated until a later `
 }
 ```
 
+### `quit`
+
+Request:
+
+```json
+{"command": "quit"}
+```
+
+Response:
+
+```json
+{"status": "ok", "command": "quit"}
+```
+
+Clears pending iterations, exits the server main loop, and unlinks the Unix socket.
+
 ### Errors
 
 Any failed validation returns:
@@ -271,15 +295,20 @@ Any failed validation returns:
 
 ## Agent Workflow
 
-1. Call `get_parameters` and `get_inputs` to discover the animation interface.
-2. Call `set_parameter` or `set_input` to configure state before stepping.
-3. Call `run(iterations)` with the smallest frame count needed to verify behavior.
-4. Inspect `frames[i].leds` (`0xrrggbb` strings, indexed from pixel `0`).
-5. Repeat steps 2–4 to test transitions across multiple states.
+1. Call `start(animation_file, length, idle_timeout, socket_path)` if `animationServer` is not already running.
+2. Call `get_parameters` and `get_inputs` to discover the animation interface.
+3. Call `set_parameter` or `set_input` to configure state before stepping.
+4. Call `run(iterations)` with the smallest frame count needed to verify behavior.
+5. Inspect `frames[i].leds` (`0xrrggbb` strings, indexed from pixel `0`).
+6. Repeat steps 3–5 (and call `reload_script` after editing the `.py` file) to test transitions.
+7. Call `stop()` when finished.
 
 ## Constraints
 
 - `animationServer` handles one connected socket client at a time.
+- `start` fails if a managed `animationServer` is already running or if another process accepts connections on the target socket. Call `stop` first.
+- Overriding `socket_path` in `start` directs all subsequent tool calls to that socket until `stop` runs or the managed process exits, then resets to `YALC_MCP_SOCKET`.
+- `yalc_mcp.py` terminates its managed `animationServer` on exit via `atexit`.
 - Simulation timestep is fixed at `33333` us (~30 FPS) per iteration.
 - Iteration counter persists across consecutive `run` and `skip` calls.
 - `run`, `skip`, `set_parameter`, `set_input`, and `reload_script` fail while another `run` or `skip` is active.
