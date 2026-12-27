@@ -1,0 +1,35 @@
+site_name: YALC Documentation
+site_url: https://marekw96.github.io/YALC/docs/
+repo_url: https://github.com/marekw96/YALC
+repo_name: marekw96/YALC
+docs_dir: docs
+site_dir: _site/docs
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - content.code.copy
+  palette:
+    - scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+markdown_extensions:
+  - tables
+  - admonition
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Overview: index.md
+  - Animations: animations.md
+  - MCP Simulation Server: mcp.md

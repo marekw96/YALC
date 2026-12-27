@@ -75,15 +75,17 @@ Input(name, type)
 ## Runtime Environment
 
 - Heap size: **32 KB**.
-- Available modules: `builtins`, `gc`.
-- Unavailable modules: `os`, `sys`, `random`.
+- Available modules: `builtins`, `gc`, `random` (`MICROPY_PY_RANDOM`, `MICROPY_PY_OS_URANDOM`, and `MICROPY_PY_RANDOM_EXTRA_FUNCS` enabled in `mpconfigport.h`).
+- Unavailable modules: `os`, `sys`.
 - Floating-point numbers use 32-bit floats.
+- `print()` output routes through VM stdout hooks and is captured per frame in MCP simulation.
+- Keep scripts under ~11 KB for Pico W upload. `WebServer` caps the full HTTP request at 12,287 bytes (`char payload[12*1024]`), including headers and URL-encoded form data.
 
 ## Reference Scripts
 
-- [MyAnimation.py](../pythonAnimations/animations/MyAnimation.py): cycling pixel fill.
-- [FallingStar.py](../pythonAnimations/animations/FallingStar.py): fading trail.
-- [SolidColor.py](../pythonAnimations/animations/SolidColor.py): single `ColorParameter`.
-- [Chasing.py](../pythonAnimations/animations/Chasing.py): dynamic parameter list.
-- [InputExample.py](../pythonAnimations/animations/InputExample.py): minimal digital input.
-- [SensorBottomToTop.py](../pythonAnimations/animations/SensorBottomToTop.py): state machine combining `ColorParameter` and `Input`.
+- [MyAnimation.py](https://github.com/marekw96/YALC/blob/YALC2/pythonAnimations/animations/MyAnimation.py): cycling pixel fill.
+- [FallingStar.py](https://github.com/marekw96/YALC/blob/YALC2/pythonAnimations/animations/FallingStar.py): fading trail.
+- [SolidColor.py](https://github.com/marekw96/YALC/blob/YALC2/pythonAnimations/animations/SolidColor.py): single `ColorParameter`.
+- [Chasing.py](https://github.com/marekw96/YALC/blob/YALC2/pythonAnimations/animations/Chasing.py): dynamic parameter list.
+- [InputExample.py](https://github.com/marekw96/YALC/blob/YALC2/pythonAnimations/animations/InputExample.py): minimal digital input.
+- [SensorBottomToTop.py](https://github.com/marekw96/YALC/blob/YALC2/pythonAnimations/animations/SensorBottomToTop.py): state machine combining `ColorParameter` and `Input`.

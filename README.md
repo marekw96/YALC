@@ -4,6 +4,7 @@ LED controller for WS2812 strips on Raspberry Pi Pico W and Linux. Runs C++ and 
 
 - Repository: [github.com/marekw96/YALC](https://github.com/marekw96/YALC)
 - Web Config: [marekw96.github.io/YALC](https://marekw96.github.io/YALC/)
+- Docs: [marekw96.github.io/YALC/docs](https://marekw96.github.io/YALC/docs/)
 
 ## Architecture
 
@@ -39,7 +40,7 @@ cd YALC
 
 `./build.sh` options:
 
-- `--target NAME`: `raspberry_pico_w` (default, outputs `build/RpiPicoW_YALC.uf2`) or `linux`.
+- `--target NAME`: `raspberry_pico_w` (default, outputs `build/RpiPicoW_YALC.uf2`), `linux`, or `mcp`.
 - `--clean`: remove `build/` before configuring.
 - `--jobs N`: set parallel build jobs (default: `nproc`).
 
@@ -61,7 +62,7 @@ docker run --rm -v "$(pwd):/workspace" yalc-builder ./build.sh
 ## CI/CD
 
 - [build.yml](.github/workflows/build.yml): builds `RpiPicoW_YALC.{uf2,elf,bin}` in Docker on every push and pull request. Retains artifacts for 30 days and publishes GitHub Releases on `YALC2`.
-- [deploy-web-config.yml](.github/workflows/deploy-web-config.yml): validates `web_config/index.html` and deploys it to GitHub Pages on pushes to `YALC2`.
+- [deploy-pages.yml](.github/workflows/deploy-pages.yml): validates `web_config/index.html`, builds `docs/` with MkDocs Material (`--strict`), runs on pull requests for validation, and deploys both to GitHub Pages on pushes to `YALC2`.
 
 ## Documentation
 

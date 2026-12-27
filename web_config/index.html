@@ -124,6 +124,25 @@
       gap: 8px;
     }
 
+    .docs-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 9px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--panel-sub);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .docs-link:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
     .status-badge {
       display: inline-flex;
       align-items: center;
@@ -543,6 +562,7 @@
         <button id="btnConnect" class="primary" type="button">Connect</button>
         <button id="btnPing" type="button" disabled>Ping</button>
         <button id="btnDisconnect" class="danger" type="button" disabled>Disconnect</button>
+        <a class="docs-link" href="./docs/">Docs</a>
       </div>
     </header>
 

@@ -1,4 +1,4 @@
-name: Deploy Web Config (GitHub Pages)
+name: Deploy GitHub Pages
 
 on:
   push:
@@ -6,7 +6,15 @@ on:
       - YALC2
     paths:
       - "web_config/**"
-      - ".github/workflows/deploy-web-config.yml"
+      - "docs/**"
+      - "mkdocs.yml"
+      - ".github/workflows/deploy-pages.yml"
+  pull_request:
+    paths:
+      - "web_config/**"
+      - "docs/**"
+      - "mkdocs.yml"
+      - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
 permissions:
@@ -15,12 +23,12 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: "pages-${{ github.ref }}"
   cancel-in-progress: false
 
 jobs:
   build:
-    name: Package web_config
+    name: Build web_config and docs
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -40,16 +48,36 @@ jobs:
           subprocess.run(["node", "--check", js_path], check=True)
           EOF
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install MkDocs Material
+        run: pip install "mkdocs-material>=9.5,<10"
+
+      - name: Build docs and stage site
+        run: |
+          mkdocs build --strict
+          cp -r web_config/. _site/
+          test -f _site/index.html
+          test -f _site/docs/index.html
+          test -f _site/docs/animations/index.html
+          test -f _site/docs/mcp/index.html
+
       - name: Setup Pages
+        if: github.event_name != 'pull_request'
         uses: actions/configure-pages@v5
 
       - name: Upload Pages artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "web_config"
+          path: "_site"
 
   deploy:
     name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment:
