@@ -15,6 +15,8 @@ flowchart LR
 - `build/animationServer`: runs one animation in MicroPython and renders frames into `MemoryDisplay`.
 - `system/mcp/yalc_mcp.py`: exposes MCP tools over stdio and forwards commands to `animationServer`.
 - `system/mcp/UnixSocketServer.{hpp,cpp}`: non-blocking Unix domain socket server with buffered TX.
+- `system/mcp/ApplicationContext.hpp`: shared runtime state passed to command handlers.
+- `system/mcp/commands/`: `ICommand` interface, `CommandDispatcher`, and per-command handlers.
 - `system/mcp/json`: `nlohmann/json` (`v3.12.0`) submodule.
 
 ## Requirements
