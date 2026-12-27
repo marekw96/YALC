@@ -13,6 +13,10 @@ std::optional<nlohmann::json> RunCommand::handle(ApplicationContext& ctx, const 
         return makeErrorResponse("Run already in progress");
     }
 
+    if(!ctx.animationLoaded) {
+        return makeErrorResponse("No animation loaded; fix script errors and call reload_script");
+    }
+
     if(!msg.contains("iterations") || !msg["iterations"].is_number_integer()) {
         return makeErrorResponse("Missing integer field: iterations");
     }

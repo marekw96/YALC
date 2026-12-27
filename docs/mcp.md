@@ -104,6 +104,7 @@ Example entry for an MCP client configuration:
 | `set_parameter` | `name: str`, `value: str` | Set one color parameter using 6 hex digits (`RRGGBB`, no `#` or `0x`). |
 | `get_inputs` | none | Return input count, names, and types. |
 | `set_input` | `name: str`, `value: bool` | Set one digital input (`true` sends `1`, `false` sends `0`). |
+| `reload_script` | none | Re-read the startup `.py` file, reset VM state/pixels/iteration counter, and refresh metadata. |
 
 ## Unix Socket Protocol
 
@@ -202,6 +203,40 @@ Response:
 {"status": "ok", "command": "set_input", "name": "input_1", "value": true}
 ```
 
+### `reload_script`
+
+Request:
+
+```json
+{"command": "reload_script"}
+```
+
+Response on success:
+
+```json
+{
+  "status": "ok",
+  "command": "reload_script",
+  "module_name": "FallingStarColor",
+  "parameter_count": 1,
+  "input_count": 0,
+  "stdout": "",
+  "stderr": ""
+}
+```
+
+Response on script load failure (active animation is invalidated until a later `reload_script` succeeds):
+
+```json
+{
+  "status": "error",
+  "command": "reload_script",
+  "message": "Failed to load animation script",
+  "stdout": "",
+  "stderr": "Traceback (most recent call last):\n  ..."
+}
+```
+
 ### Errors
 
 Any failed validation returns:
@@ -223,8 +258,10 @@ Any failed validation returns:
 - `animationServer` handles one connected socket client at a time.
 - Simulation timestep is fixed at `33333` us (~30 FPS) per iteration.
 - Iteration counter persists across consecutive `run` calls.
-- `run`, `set_parameter`, and `set_input` fail while another `run` is active.
+- `run`, `set_parameter`, `set_input`, and `reload_script` fail while another `run` is active.
 - Only `color` parameters and `digital` inputs are supported.
 - Color parameter values must match exactly 6 hex digits (`RRGGBB`).
 - `run` stores every frame in memory before sending; keep `iterations` reasonable for large strips.
-- Restart `animationServer` after editing the animation `.py` file.
+- Call `reload_script` after editing the startup animation `.py` file.
+- If `reload_script` fails to compile or instantiate the script, the active animation is invalidated until a subsequent `reload_script` succeeds.
+- If the startup `.py` file is missing or empty during `reload_script`, the active animation remains intact.

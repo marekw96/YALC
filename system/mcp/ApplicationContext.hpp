@@ -18,10 +18,13 @@ struct ApplicationContext {
     MemoryDisplay& display;
     AnimationEngine<MemoryDisplay>& vm;
     OutputCapture& outputCapture;
+    std::string animationFile;
+    std::string moduleName;
     std::vector<ParameterDescription> moduleParameters;
     std::vector<InputDescription> moduleInputs;
     uint32_t iteration = 0;
     uint32_t iterationsToGo = 0;
     nlohmann::json recordedFrames = nlohmann::json::array();
+    bool animationLoaded = false;
     bool shouldEnd = false;
 };

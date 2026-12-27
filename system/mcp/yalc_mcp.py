@@ -75,5 +75,11 @@ def set_input(name: str, value: bool) -> dict:
     })
 
 
+@mcp.tool()
+def reload_script() -> dict:
+    """Reload the startup animation script from disk and reset simulation state."""
+    return send_json(SOCKET_PATH, {"command": "reload_script"})
+
+
 if __name__ == "__main__":
     mcp.run()

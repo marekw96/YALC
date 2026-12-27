@@ -67,19 +67,24 @@ class AnimationEngine {
             initDone = true;
         }
 
-        void changeAnimation(const std::string& code) {
+        bool changeAnimation(const std::string& code) {
             deinit();
             init();
-            createAnimation(code);
+            moduleName.clear();
+            parameters.clear();
+            inputs.clear();
+            return createAnimation(code);
         }
 
         void periodic(Duration diff) {
             this->exec(std::string("currentAnimation.periodic(" + std::to_string(diff.asMicroseconds()) + ")"));
         }
 
-        void createAnimation(const std::string& code) {
-            this->exec(code);
-            this->exec("currentAnimation = create()");
+        bool createAnimation(const std::string& code) {
+            if(!this->exec(code)) {
+                return false;
+            }
+            return this->exec("currentAnimation = create()");
         }
 
         const std::string getModuleName() {

@@ -26,6 +26,10 @@ std::optional<nlohmann::json> SetParameterCommand::handle(ApplicationContext& ct
         return makeErrorResponse("Cannot set parameter while run is in progress");
     }
 
+    if(!ctx.animationLoaded) {
+        return makeErrorResponse("No animation loaded; fix script errors and call reload_script");
+    }
+
     if(!msg.contains("name") || !msg["name"].is_string()) {
         return makeErrorResponse("Missing string field: name");
     }

@@ -14,6 +14,10 @@ std::optional<nlohmann::json> SetInputCommand::handle(ApplicationContext& ctx, c
         return makeErrorResponse("Cannot set input while run is in progress");
     }
 
+    if(!ctx.animationLoaded) {
+        return makeErrorResponse("No animation loaded; fix script errors and call reload_script");
+    }
+
     if(!msg.contains("name") || !msg["name"].is_string()) {
         return makeErrorResponse("Missing string field: name");
     }

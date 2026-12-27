@@ -1,6 +1,5 @@
 #include <iostream>
 
-#include <fstream>
 #include <string>
 
 #include <cstdint>
@@ -11,15 +10,16 @@
 #include "MemoryDisplay.hpp"
 #include "UnixSocketServer.hpp"
 #include "commands/CommandDispatcher.hpp"
+#include "commands/CommandHelpers.hpp"
 #include "commands/GetInputsCommand.hpp"
 #include "commands/GetParametersCommand.hpp"
+#include "commands/ReloadScriptCommand.hpp"
 #include "commands/RunCommand.hpp"
 #include "commands/SetInputCommand.hpp"
 #include "commands/SetParameterCommand.hpp"
 #include <algorithm>
 #include <cctype>
 #include <chrono>
-#include <filesystem>
 #include <format>
 #include <memory>
 #include <nlohmann/json.hpp>
@@ -37,15 +37,6 @@ void onVmError(void* ctx, const char* str, size_t len) {
     auto* capture = static_cast<OutputCapture*>(ctx);
     capture->stderrBuf.append(str, len);
     std::fwrite(str, 1, len, stderr);
-}
-
-std::string readWholeFile(const std::string& fileName) {
-    std::ifstream t(fileName);
-    if(!t.is_open()) {
-        return {};
-    }
-    return std::string((std::istreambuf_iterator<char>(t)),
-                       std::istreambuf_iterator<char>());
 }
 
 int main(int argc, char* argv[]) {
@@ -97,14 +88,10 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    if(!std::filesystem::is_regular_file(animationFile)) {
-        std::cerr << "Animation file does not exist: " << animationFile << std::endl;
-        return 1;
-    }
-
-    const std::string animationCode = readWholeFile(animationFile);
-    if(animationCode.find_first_not_of(" \t\r\n") == std::string::npos) {
-        std::cerr << "Animation file is empty: " << animationFile << std::endl;
+    std::string animationCode;
+    std::string loadError;
+    if(!loadAnimationFile(animationFile, animationCode, loadError)) {
+        std::cerr << loadError << std::endl;
         return 1;
     }
 
@@ -121,7 +108,10 @@ int main(int argc, char* argv[]) {
     vm.setOutputHandlers(&outputCapture, onVmStdout, onVmError);
 
     vm.init();
-    vm.createAnimation(animationCode);
+    if(!vm.createAnimation(animationCode)) {
+        std::cerr << "Failed to load animation script: " << animationFile << std::endl;
+        return 1;
+    }
     auto moduleName = vm.getModuleName();
     std::cout << "Module name is: " << moduleName << std::endl;
 
@@ -129,8 +119,11 @@ int main(int argc, char* argv[]) {
         .display = memoryDisplay,
         .vm = vm,
         .outputCapture = outputCapture,
+        .animationFile = animationFile,
+        .moduleName = moduleName,
         .moduleParameters = vm.getParameters(),
         .moduleInputs = vm.getInputs(),
+        .animationLoaded = true,
     };
 
     std::cout << "Module parameters[" << ctx.moduleParameters.size() << "]:" << std::endl;
@@ -149,6 +142,7 @@ int main(int argc, char* argv[]) {
     dispatcher.registerCommand(std::make_unique<SetParameterCommand>());
     dispatcher.registerCommand(std::make_unique<GetInputsCommand>());
     dispatcher.registerCommand(std::make_unique<SetInputCommand>());
+    dispatcher.registerCommand(std::make_unique<ReloadScriptCommand>());
 
     // Use steady_clock so wall-clock adjustments cannot trigger early exit.
     auto lastActivity = std::chrono::steady_clock::now();

@@ -16,6 +16,7 @@ public:
     ColorOrder colorOrder() const;
     void setColors(uint32_t startPixel, uint8_t* data, uint32_t numberOfPixels);
     void setPixel(uint32_t pixel, uint8_t r, uint8_t g, uint8_t b);
+    void clear();
     const std::vector<PixelData8Bit>& getPixels() const;
 
 private:
