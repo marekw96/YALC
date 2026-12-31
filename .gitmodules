@@ -22,3 +22,6 @@
 [submodule "system/mcp/json"]
 	path = system/mcp/json
 	url = https://github.com/nlohmann/json.git
+[submodule "system/raspberry_pico_w/ess"]
+	path = system/raspberry_pico_w/ess
+	url = https://github.com/marekw96/ess.git

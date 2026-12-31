@@ -1,6 +1,6 @@
 #include "Application.hpp"
 
-#include <sstream>
+#include "stringHelpers.hpp"
 
 void saveApplicationState(Application& app)
 {
@@ -18,15 +18,15 @@ void readApplicationState(Application& app)
     auto data = app.storage->read_string("/cfg/appState");
 
     if(!data.empty()) {
-        std::istringstream str(data);
+        std::string_view rest(data);
         std::string version;
 
-        if(!std::getline(str, version))
+        if(!nextLine(rest, version))
             return;
 
         if(version == "1") {
             std::string isEnabled;
-            if(!std::getline(str, isEnabled))
+            if(!nextLine(rest, isEnabled))
                 return;
 
             if(isEnabled == "enabled")

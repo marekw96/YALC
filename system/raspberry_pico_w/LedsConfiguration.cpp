@@ -1,6 +1,7 @@
 #include "LedsConfiguration.hpp"
 #include "converts.hpp"
-#include <sstream>
+#include <array>
+#include <eStringStream/stringstream.hpp>
 
 namespace {
 
@@ -135,7 +136,8 @@ void LedsConfiguration::setColorModifiers(uint32_t pin, ColorModifiers modifiers
 
 void LedsConfiguration::storeConfig()
 {
-    std::stringstream ss;
+    std::array<char, 64> buf{};
+    ess::stringstream ss{ess::buffer_writer{buf}};
     for (uint32_t i = 0; i < getNumberOfPins(); ++i) {
         if (i > 0) {
             ss << '\n';
@@ -145,6 +147,10 @@ void LedsConfiguration::storeConfig()
            << '|' << static_cast<unsigned>(led.modifiers.r)
            << ',' << static_cast<unsigned>(led.modifiers.g)
            << ',' << static_cast<unsigned>(led.modifiers.b);
+    }
+    if (!ss.good()) {
+        printf("[LedsConfiguration]storeConfig buffer too small\n");
+        return;
     }
     app.storage->store("cfg/leds", ss.str());
 }
