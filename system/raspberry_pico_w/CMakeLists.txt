@@ -43,8 +43,7 @@ add_subdirectory(pythonAnimations/py_implementation/embed_micropython/)
 include_directories("system/common")
 include_directories("system/raspberry_pico_w")
 set (CMAKE_CXX_STANDARD 20)
-set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} -fexceptions")
-set(PICO_CXX_ENABLE_EXCEPTIONS 1)
+set(PICO_CXX_ENABLE_EXCEPTIONS 0)
 set(PK_ENABLE_OS 0)
 
 
