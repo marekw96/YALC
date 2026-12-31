@@ -6,7 +6,9 @@
 
 #include "pico/cyw43_arch.h"
 #include "pico/unique_id.h"
-#include <sstream>
+#include <array>
+#include <eStringStream/stringstream.hpp>
+#include "stringHelpers.hpp"
 #include <cstring>
 #include <optional>
 #include <vector>
@@ -238,7 +240,7 @@ HaSendDiscoveryStatus MqttManager::sendHomeAssistantDiscovery()
     if(status == MqttStatus::CONNECTED)
     {
         auto discovery = prepareDiscoveryMessageLight();
-        if(discovery.size() >= MQTT_OUTPUT_RINGBUF_SIZE)
+        if(discovery.empty() || discovery.size() >= MQTT_OUTPUT_RINGBUF_SIZE)
             return HaSendDiscoveryStatus::BUFFER_TOO_SMALL;
         auto topic = std::string("homeassistant/light/") + config.device_name + "/config";
         auto err = mqtt_publish(mqtt, topic.c_str(), discovery.c_str(), discovery.size(), 1, 1, nullptr, this);
@@ -414,7 +416,7 @@ HaSendDiscoveryStatus MqttManager::publishAnimationsList()
     if(status == MqttStatus::CONNECTED)
     {
         auto discovery = prepareAnimationsListMessage();
-        if(discovery.size() >= MQTT_OUTPUT_RINGBUF_SIZE)
+        if(discovery.empty() || discovery.size() >= MQTT_OUTPUT_RINGBUF_SIZE)
             return HaSendDiscoveryStatus::BUFFER_TOO_SMALL;
 
         auto topic = std::string("homeassistant/select/") + config.device_name + "/config";
@@ -452,13 +454,19 @@ void MqttManager::publishSelectedAnimation()
 
 void MqttManager::storeConfig()
 {
-    std::stringstream str;
+    std::array<char, 512> buf{};
+    ess::stringstream str{ess::buffer_writer{buf}};
     str << (config.enabled ? "on" : "off") << '\n';
     str << config.server << '\n';
     str << config.port << '\n';
     str << config.user << '\n';
     str << config.password << '\n';
     str << config.device_name << '\n';
+
+    if (!str.good()) {
+        printf("[MqttManager]storeConfig buffer too small\n");
+        return;
+    }
 
     app.storage->store("cfg/mqtt_cfg", str.str());
 }
@@ -470,16 +478,16 @@ MqttConfig MqttManager::readStoredConfig()
 
     if(!cfgStr.empty())
     {
-        std::istringstream iss(cfgStr);
+        std::string_view rest(cfgStr);
         std::string enabledStr;
         std::string portStr;
 
-        if (!std::getline(iss, enabledStr) ||
-            !std::getline(iss, cfg.server) ||
-            !std::getline(iss, portStr) ||
-            !std::getline(iss, cfg.user) ||
-            !std::getline(iss, cfg.password) ||
-            !std::getline(iss, cfg.device_name)) {
+        if (!nextLine(rest, enabledStr) ||
+            !nextLine(rest, cfg.server) ||
+            !nextLine(rest, portStr) ||
+            !nextLine(rest, cfg.user) ||
+            !nextLine(rest, cfg.password) ||
+            !nextLine(rest, cfg.device_name)) {
                 printf("[MqttManager]readStoredConfig failed to read\n");
                 return {};
         }
@@ -494,7 +502,7 @@ MqttConfig MqttManager::readStoredConfig()
         }
         else
         {
-            printf("[MqttManager]readStoredConfig failed to enable %s\n", enabledStr);
+            printf("[MqttManager]readStoredConfig failed to enable %s\n", enabledStr.c_str());
             return {};
         }
 
@@ -520,7 +528,8 @@ MqttConfig MqttManager::readStoredConfig()
 
 std::string MqttManager::prepareAnimationsListMessage() const
 {
-    std::stringstream str;
+    std::array<char, MQTT_OUTPUT_RINGBUF_SIZE> buf{};
+    ess::stringstream str{ess::buffer_writer{buf}};
     str << "{";
     str << "\"~\":\"yalc/" << config.device_name << "/eff\",";
     str << "\"name\":\"Animation\",";
@@ -542,12 +551,16 @@ std::string MqttManager::prepareAnimationsListMessage() const
         str << "}";
     str << "}";
 
+    if (!str.good()) {
+        return {};
+    }
     return str.str();
 }
 
 std::string MqttManager::prepareDiscoveryMessageLight() const
 {
-    std::stringstream str;
+    std::array<char, MQTT_OUTPUT_RINGBUF_SIZE> buf{};
+    ess::stringstream str{ess::buffer_writer{buf}};
     str << "{";
     str << "\"name\":\"Light\",";
     str << "\"uniq_id\":\"" << config.device_name << "_light\",";
@@ -566,6 +579,10 @@ std::string MqttManager::prepareDiscoveryMessageLight() const
         str << "\"cu\":\"http://" << app.internetManager->getIpAddress() << "\"";
         str << "}";
     str << "}";
+
+    if (!str.good()) {
+        return {};
+    }
     return str.str();
 }
 

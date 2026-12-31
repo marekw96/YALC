@@ -1,7 +1,8 @@
 #pragma once
 
+#include <array>
 #include <string>
-#include <sstream>
+#include <eStringStream/stringstream.hpp>
 
 #include "Application.hpp"
 #include "static/header.html.hpp"
@@ -31,7 +32,8 @@ static inline std::string replace(std::string_view source, std::string_view need
 
 static inline std::string label_switch(std::string_view label, std::string_view name, bool enabled=false)
 {
-    std::stringstream ss;
+    std::array<char, 128> buf{};
+    ess::stringstream ss{ess::buffer_writer{buf}};
     ss << label;
     ss << ": <input type=\"checkbox\" name=\"";
     ss << name;
@@ -39,33 +41,36 @@ static inline std::string label_switch(std::string_view label, std::string_view 
     if(enabled)
         ss << " checked";
     ss << ">";
-    return ss.str();
+    return ss.good() ? ss.str() : std::string{};
 }
 
 static inline std::string label_text_input(std::string_view label, std::string_view name, std::string_view value = "")
 {
-    std::stringstream ss;
+    std::array<char, 256> buf{};
+    ess::stringstream ss{ess::buffer_writer{buf}};
     ss << label;
     ss << ": <input type=\"text\" name=\"";
     ss << name;
     ss << "\" value=\"";
     ss << value;
     ss << "\">";
-    return ss.str();
+    return ss.good() ? ss.str() : std::string{};
 }
 
 static inline std::string button(std::string_view name)
 {
-    std::stringstream ss;
+    std::array<char, 64> buf{};
+    ess::stringstream ss{ess::buffer_writer{buf}};
     ss << "<button>" << name << "</button>";
-    return ss.str();
+    return ss.good() ? ss.str() : std::string{};
 }
 
 static inline std::string url(std::string_view name, std::string_view url)
 {
-    std::stringstream ss;
+    std::array<char, 192> buf{};
+    ess::stringstream ss{ess::buffer_writer{buf}};
     ss << "<a href=\"" << url << "\">" << name << "</a>";
-    return ss.str();
+    return ss.good() ? ss.str() : std::string{};
 }
 
 static inline void printHeader(Response& response, Application& app)
